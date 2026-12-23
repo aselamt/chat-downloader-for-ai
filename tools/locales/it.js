@@ -160,7 +160,9 @@ module.exports = {
   // Google AI Mode and Antigravity
   tabAiMode: "Chat di Google AI Mode",
   tabAntigravity: "Chat di Antigravity",
-  siteNote: "Su questo sito si esporta solo la chat aperta, come appare nella pagina. I file non vengono scaricati, le immagini restano link e i passaggi di ragionamento e strumenti compressi sono esclusi.",
+  siteNote: "Su questo sito le chat si esportano come appaiono nella pagina. Per tutte le chat vengono aperte una alla volta: tieni la scheda in primo piano. Su AI Mode apri prima la cronologia. I file non vengono scaricati e i passaggi di ragionamento e strumenti compressi sono esclusi.",
+  errNoSiteList: "Nessuna cronologia trovata nella pagina. Apri la barra laterale (su AI Mode la cronologia) e riprova; il sito potrebbe anche essere cambiato.",
+  errSiteOpen: "Impossibile aprire la chat.",
   errNoTranscript: "Nessuna conversazione trovata nella pagina. Aprine una e attendi la fine della risposta; se non funziona ancora, il sito potrebbe essere cambiato.",
   errTranscriptIncomplete: "Non è stato possibile caricare tutti i messaggi precedenti; scorri all'inizio della chat e riprova. Tieni la scheda in primo piano durante il download.",
   errStaleMessages: "La chat aperta è cambiata e l'elenco dei messaggi è stato ricaricato. Controlla la selezione e scarica di nuovo.",

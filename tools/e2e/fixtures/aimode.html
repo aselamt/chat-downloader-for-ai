@@ -40,3 +40,11 @@ print(items[::-1])</code></pre></div>
     </div>
   </div>
 </div>
+<!-- History panel: earlier threads are links that carry the thread ID. -->
+<nav>
+  <a href="/search?udm=50&amp;mtid=thread-one&amp;q=how+to+reverse+a+list">Reversing lists</a>
+  <a href="/search?udm=50&amp;mtid=thread-two&amp;q=how+to+reverse+a+list">Sorting lists</a>
+</nav>
+<script>
+  if (new URL(location.href).searchParams.get("mtid") === "thread-two") document.querySelector('[data-container-id="2"] div').append(" This is the second thread.");
+</script>

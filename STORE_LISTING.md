@@ -33,7 +33,7 @@ Save your AI chats to your computer in one click, right from the browser side pa
 • Obsidian mode: YAML frontmatter, notes named after the chat, and saving straight into a folder you pick (your vault)
 • Incremental backups: only chats that changed since the last backup
 • Download from shared links (chatgpt.com/share/…)
-• Google AI Mode (www.google.com) and Antigravity: the open conversation; the list, attachment, gallery and shared-link features above work with ChatGPT only
+• Google AI Mode (www.google.com) and Antigravity: the open, all or chosen conversations; the attachment, gallery and shared-link features above work with ChatGPT only
 • A "Download" button on the ChatGPT page and a right-click menu; Alt+Shift+D shortcut
 • Live progress, cancel, automatic retries; light/dark theme; 10 languages
 
@@ -53,7 +53,7 @@ Yapay zekâ sohbetlerini tarayıcının yan panelinden tek tıkla kendi bilgisay
 • Obsidian modu: YAML frontmatter, başlık adlı notlar ve doğrudan seçtiğin klasöre (kasana) kaydetme
 • Artımlı yedek: yalnızca son yedekten beri değişen sohbetler
 • Paylaşım bağlantılarından (chatgpt.com/share/…) indirme
-• Google AI Mode (www.google.com) ve Antigravity: açık konuşma; yukarıdaki liste, ek, galeri ve paylaşım bağlantısı özellikleri ChatGPT içindir
+• Google AI Mode (www.google.com) ve Antigravity: açık, tüm ya da seçilen konuşmalar; yukarıdaki ek, galeri ve paylaşım bağlantısı özellikleri ChatGPT içindir
 • ChatGPT sayfasında "İndir" düğmesi ve sağ tık menüsü; Alt+Shift+D kısayolu
 • Canlı ilerleme, iptal, otomatik yeniden deneme; açık/koyu tema; 10 dil
 

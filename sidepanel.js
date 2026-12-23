@@ -13,6 +13,9 @@ let windowId = null;
 let conversations = null;       // [{ id, title, update_time, archived, project, gpt }]
 let listState = "idle";         // idle | loading | error | ready
 let listError = "";
+let listSource = null;          // "chatgpt" | "aimode" | "antigravity": where the listed chats come from
+let siteList = null;            // { tabId, frameId } of the listed site history
+let reading = null;             // AbortController while chats of a site are being read one by one
 const selected = new Set();
 let messages = null;            // messages of the open chat: { chatId, items: [{ id, role, preview, images }] }
 let messageState = "idle";
@@ -40,8 +43,7 @@ function setStatus(message, isError = false) {
 function currentOptions() {
   const data = new FormData(form);
   return {
-    // The sites read from the page have only the open chat; the radio buttons keep the choice made on ChatGPT.
-    scope: isSite(pageKind(tab)) ? "current" : data.get("scope"),
+    scope: data.get("scope"),
     formats: data.getAll("formats"),
     attachments: data.has("attachments"),
     textMode: data.get("textMode"),
@@ -56,7 +58,7 @@ function currentOptions() {
 
 function saveSettings() {
   const options = currentOptions();
-  const settings = { ...Object.fromEntries(SETTING_FIELDS.map(key => [key, options[key]])), scope: form.elements.scope.value };
+  const settings = Object.fromEntries(SETTING_FIELDS.map(key => [key, options[key]]));
   chrome.storage.local.set({ settings }).catch(() => {});
 }
 
@@ -344,7 +346,7 @@ function renderList() {
   list.textContent = "";
   if (listState === "loading") return listMessage(list, t("pickLoading"));
   if (listState === "error") return listMessage(list, listError, true);
-  if (!conversations) return listMessage(list, t(isChatGpt(pageKind(tab)) ? "pickLoading" : "errWrongSite"));
+  if (!conversations) return listMessage(list, t(sourceOf(tab) ? "pickLoading" : "errOpenChat"));
   const current = chatIdOf(tab);
   const shown = filteredConversations();
   for (const item of shown) {
@@ -365,7 +367,7 @@ function renderList() {
     if (item.project) tag(item.project);
     else if (item.gpt) tag("GPT");
     if (item.archived) tag(t("filterArchivedShort"));
-    tag(item.update_time.slice(0, 10), "d");
+    if (item.update_time) tag(item.update_time.slice(0, 10), "d");
     list.append(row);
   }
   if (!shown.length) listMessage(list, t("pickEmpty"));
@@ -374,16 +376,40 @@ function renderList() {
 
 const visibleIds = () => [...document.querySelectorAll("#pick-list input")].map(input => input.value);
 
+const sourceOf = target => { const kind = pageKind(target); return isSite(kind) ? kind : isChatGpt(kind) ? "chatgpt" : null; };
+
+// A list belongs to the site it was read from.
+function forgetOtherList() {
+  const source = sourceOf(tab);
+  if (!source || !listSource || source === listSource || listState === "loading") return;
+  conversations = null;
+  listSource = null;
+  listState = "idle";
+  selected.clear();
+  $("#pick-search").value = $("#pick-from").value = $("#pick-to").value = "";
+  $("#pick-filter").value = "all";
+}
+
 async function loadList(force = false) {
-  if (!isChatGpt(pageKind(tab)) || listState === "loading" || (conversations && !force)) return renderList();
+  forgetOtherList();
+  const source = sourceOf(tab);
+  if (!source || listState === "loading" || (conversations && !force)) return renderList();
   listState = "loading";
+  listSource = source;
   renderList();
   try {
-    const target = { tabId: tab.id };
-    await chrome.scripting.executeScript({ target, files: FILES });
-    const [{ result }] = await chrome.scripting.executeScript({ target, func: () => globalThis.chatGPTListConversations() });
-    if (!result?.ok) throw new Error(result?.error || t("errListFailed"));
-    conversations = result.items;
+    const tabId = tab.id;
+    if (source === "chatgpt") {
+      const target = { tabId };
+      await chrome.scripting.executeScript({ target, files: FILES });
+      const [{ result }] = await chrome.scripting.executeScript({ target, func: () => globalThis.chatGPTListConversations() });
+      if (!result?.ok) throw new Error(result?.error || t("errListFailed"));
+      conversations = result.items;
+    } else {
+      const { frameId, items } = await globalThis.__csi.sites.listFromTab(tabId, t);
+      siteList = { tabId, frameId };
+      conversations = items.map(item => ({ ...item, update_time: "" }));
+    }
     const known = new Set(conversations.map(item => item.id));
     for (const id of selected) if (!known.has(id)) selected.delete(id);
     const current = chatIdOf(tab);
@@ -396,6 +422,48 @@ async function loadList(force = false) {
   }
   renderList();
   refresh();
+}
+
+// The sites have no API, so every chat is opened in the tab and read from the page, one after the other.
+async function readSiteChats(tabId, options) {
+  const controller = reading = new AbortController();
+  const report = (state, message, fraction) => {
+    progressByTab.set(tabId, { state, message, fraction });
+    if (tab?.id === tabId) renderProgress();
+  };
+  try {
+    report("running", t("statusReading"), null);
+    const { sites } = globalThis.__csi;
+    const { frameId, items } = await sites.listFromTab(tabId, t);
+    const chosen = options.scope === "all" ? items : items.filter(item => selected.has(item.id));
+    if (!chosen.length) throw new Error(t("errNoSelection"));
+    const transcripts = [], failures = [], seen = new Set();
+    for (const [i, item] of chosen.entries()) {
+      controller.signal.throwIfAborted();
+      report("running", t("statusBulk", [String(i + 1), String(chosen.length), item.title]), i / chosen.length);
+      try {
+        const conversation = await sites.chatFromTab(tabId, frameId, item, t);
+        // The same text twice means the page did not switch chats.
+        const text = JSON.stringify(Object.values(conversation.mapping).map(node => node.message.content.parts));
+        if (seen.has(text)) throw new Error(t("errSiteOpen"));
+        seen.add(text);
+        transcripts.push(conversation);
+      } catch (error) {
+        failures.push({ id: item.id, title: item.title, error: error.message });
+      }
+    }
+    controller.signal.throwIfAborted();
+    if (!transcripts.length) throw new Error(failures[0].error);
+    options.transcripts = transcripts;
+    options.readFailures = failures;
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error(t("statusCancelled"));
+    throw error;
+  } finally {
+    reading = null;
+    progressByTab.delete(tabId);
+    renderProgress();
+  }
 }
 
 for (const id of ["#pick-search", "#pick-from", "#pick-to"]) $(id).addEventListener("input", renderList);
@@ -441,7 +509,8 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 });
 
 $("#cancel").addEventListener("click", () => {
-  if (tab) chrome.tabs.sendMessage(tab.id, { type: "csi-cancel" }).catch(() => {});
+  if (reading) reading.abort();
+  else if (tab) chrome.tabs.sendMessage(tab.id, { type: "csi-cancel" }).catch(() => {});
 });
 
 $("#page-button").addEventListener("change", event => chrome.storage.local.set({ pageButton: event.target.checked }).catch(() => {}));
@@ -463,24 +532,25 @@ function refresh() {
   const kind = pageKind(tab);
   const site = isSite(kind);
   const gallery = options.gallery && !site;
+  forgetOtherList();
   form.elements.attachments.disabled = all || site;
   $("#site-note").hidden = !site;
-  $("#scope-row").hidden = site;
+  $("#pick-filters").hidden = site;
   $("#gallery-row").hidden = site;
   $("#steps-row").hidden = site;
   $("#attachment-fieldset").hidden = all || site;
   $("#text-mode").hidden = all || site || !attachments || !formats.some(format => ["md", "html", "docx", "pdf"].includes(format));
-  $("#bulk-note").hidden = !all;
+  $("#bulk-note").hidden = !all || site;
   $("#picker").hidden = !choose;
   $("#messages").hidden = !current;
   $("#msg-picker").hidden = !messagesOnly;
-  $("#incremental-row").hidden = current;
+  $("#incremental-row").hidden = current || site;
   $("#pdf-note").hidden = !formats.includes("pdf");
   $("#folder-row").hidden = saveMode !== "folder";
   $("#folder-note").hidden = saveMode !== "folder";
   $("#download-label").textContent = choose ? t("pickStart", [String(selected.size)]) : t("downloadButton");
-  const running = progressByTab.get(tab?.id)?.state === "running";
-  const ready = current ? kind === "chat" || kind === "share" || site : isChatGpt(kind);
+  const running = Boolean(reading) || progressByTab.get(tab?.id)?.state === "running";
+  const ready = site || (current ? kind === "chat" || kind === "share" : isChatGpt(kind));
   const problem = !ready ? (current ? "errOpenChat" : "errWrongSite")
     : formats.length === 0 && !gallery ? "errNoFormat"
     : choose && selected.size === 0 && listState === "ready" ? "errNoSelection"
@@ -516,12 +586,15 @@ form.addEventListener("submit", async event => {
     if (options.saveMode === "folder") await ensureFolderPermission();
     const kind = pageKind(tab);
     const site = isSite(kind);
-    if (options.scope === "current" ? !(kind === "chat" || kind === "share" || site) : !isChatGpt(kind)) throw new Error(t(options.scope === "current" ? "errOpenChat" : "errWrongSite"));
-    if (options.scope === "choose") options.selection = conversations.filter(item => selected.has(item.id));
+    if (!site && (options.scope === "current" ? !(kind === "chat" || kind === "share") : !isChatGpt(kind))) throw new Error(t(options.scope === "current" ? "errOpenChat" : "errWrongSite"));
+    if (options.scope === "choose" && !site) options.selection = conversations.filter(item => selected.has(item.id));
     if (options.scope === "current" && options.messagesOnly) options.messageIds = [...selectedMessages];
-    if (options.scope !== "current" && options.incremental) options.known = backupState;
+    if (options.scope !== "current" && options.incremental && !site) options.known = backupState;
     const target = { tabId: tab.id };
-    if (site) {
+    if (site && options.scope !== "current") {
+      setStatus("");
+      await readSiteChats(target.tabId, options);
+    } else if (site) {
       setStatus(t("statusReading"));
       options.transcript = await globalThis.__csi.sites.fromTab(tab.id, t);
       // The page may show another conversation than the one whose messages were listed.
@@ -556,7 +629,7 @@ async function setTab(next) {
   renderTabInfo();
   renderProgress();
   const options = currentOptions();
-  if (!isChatGpt(pageKind(previous)) && isChatGpt(pageKind(tab)) && options.scope === "choose") loadList();
+  if (sourceOf(previous) !== sourceOf(tab) && sourceOf(tab) && options.scope === "choose" && !reading) loadList();
   else if (options.scope === "choose") renderList();
   if (options.scope === "current" && options.messagesOnly && messageKey(previous) !== messageKey(tab)) loadMessages();
   refresh();

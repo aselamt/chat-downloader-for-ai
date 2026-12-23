@@ -551,7 +551,13 @@
     "message": "Antigravity chat"
   },
   "siteNote": {
-    "message": "On this site only the open chat is exported, as shown on the page. Files are not downloaded, images stay as links, and collapsed reasoning and tool steps are left out."
+    "message": "On this site chats are exported as shown on the page. For all chats, each one is opened in turn, so keep the tab in front. On AI Mode, open the history panel first. Files are not downloaded, and collapsed reasoning and tool steps are left out."
+  },
+  "errNoSiteList": {
+    "message": "No chat history found on the page. Open the sidebar (on AI Mode, the history panel) and try again; the site may also have changed."
+  },
+  "errSiteOpen": {
+    "message": "The chat could not be opened."
   },
   "errNoTranscript": {
     "message": "No conversation found on the page. Open one and wait for the answer to finish; if it still fails, the site may have changed."

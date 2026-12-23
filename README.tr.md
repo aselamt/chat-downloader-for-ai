@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT veya JSON olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Google AI Mode ve Antigravity](#google-ai-mode-ve-antigravity)'yi (açık konuşma) destekler. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
+Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT veya JSON olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Google AI Mode ve Antigravity](#google-ai-mode-ve-antigravity)'yi (tek ya da toplu konuşma) destekler. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
 
 ![Yan panel](store/screenshot-1-tr.png)
 
@@ -14,12 +14,12 @@ Konuşmayı açın, yan paneli açıp **İndir**'e basın. Sağ tık menüsü de
 
 | Site | Adres | Ne okunur |
 |---|---|---|
-| Google AI Mode | `www.google.com/search?udm=50…` (`google.com.tr` gibi ülke alan adları desteklenmez) | Sayfadaki konuşma: sorularınız, cevaplar ve kaynak bağlantıları. |
-| Web'de Antigravity | `antigravity.google.com` | Açık sohbet. Eklenti eski mesajları yüklemek için sohbeti kaydırır; bitene kadar sekme önde kalmalı. |
+| Google AI Mode | `www.google.com/search?udm=50…` (`google.de` gibi ülke alan adları desteklenmez) | Sayfadaki konuşma: sorularınız, cevaplar ve kaynak bağlantıları. "Tüm sohbetler" geçmiş panelinde bağlantısı olan her konuşmayı açar; önce o paneli açın. |
+| Web'de Antigravity | `antigravity.google.com` | Açık sohbet ya da kenar çubuğundaki tüm sohbetler, sırayla açılarak. Eklenti eski mesajları yüklemek için kaydırır; bitene kadar sekme ve yan panel açık kalmalı. |
 
 Bu siteler eklentiye bir konuşma API'si sunmadığı için sayfanın kendisi okunur:
 
-- Yalnızca açık konuşma kaydedilebilir. "Tüm sohbetler", "Sohbet seç", ekler, galeri ve sayfadaki düğme yalnızca ChatGPT içindir.
+- "Açık sohbet", "Tüm sohbetler" ve "Sohbet seç" çalışır. Ekler, galeri, artımlı yedek ve sayfadaki düğme yalnızca ChatGPT içindir. Kenar çubuğunda kapalı gruplarda ya da "daha fazla göster" arkasında kalan sohbetler listelenmez.
 - Tüm biçimler, mesaj seçimi, Obsidian modu ve klasöre kaydetme çalışır. JSON, sitenin ham verisi değil, okunan metnin ChatGPT konuşma yapısındaki hâlidir.
 - Antigravity'nin kapalı duran düşünme ve araç adımları alınmaz. Cevaplardaki görseller indirilmez: Markdown özgün adreslerini tutar, HTML ve PDF'te görünmezler.
 - Sitelerin sayfa yapısı değişirse okuma bozulabilir veya eksik kalabilir. Dosyayı sayfayla karşılaştırın.

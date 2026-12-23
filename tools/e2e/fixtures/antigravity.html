@@ -7,7 +7,11 @@
   .step { height: 170px; overflow: hidden }
 </style>
 <!-- Modeled on the Antigravity web app: a virtualized list that also loads older turns when scrolled to the top. -->
-<nav><div data-testid="conversation-row-sidebar" data-selected="true">Refactor the parser</div></nav>
+<nav style="height: 40px; overflow: auto">
+  <div data-testid="conversation-row-sidebar" data-selected="true" style="height: 30px">Refactor the parser</div>
+  <div data-testid="conversation-row-sidebar" data-selected="false" style="height: 30px"><a href="#/c/55555555-5555-5555-5555-555555555555">Write the tests</a></div>
+  <div data-testid="conversation-row-sidebar" data-selected="false" style="height: 30px">Fix the build</div>
+</nav>
 <div data-testid="conversation-view">
   <div data-testid="autoscroll-viewport"><div id="list"></div></div>
 </div>
@@ -16,12 +20,13 @@
   const viewport = document.querySelector('[data-testid="autoscroll-viewport"]');
   const list = document.getElementById("list");
   let first = TURNS * 2 - PAGE * 2, loading = false; // only the newest turns are loaded at first
+  let prefix = ""; // the other chats in the sidebar have their own text
   function step(i) {
     const turn = Math.floor(i / 2) + 1;
-    if (i % 2 === 0) return `<div class="step" data-testid="user-input-step" data-step-index="${i}"><div data-testid="user-message-content">Prompt ${turn}</div><div data-testid="user-message-actions"><button>Revert</button></div></div>`;
+    if (i % 2 === 0) return `<div class="step" data-testid="user-input-step" data-step-index="${i}"><div data-testid="user-message-content">${prefix}Prompt ${turn}</div><div data-testid="user-message-actions"><button>Revert</button></div></div>`;
     return `<div class="step" data-testid="agent-response" data-step-index="${i}"><button data-testid="worked-for-collapsible">Worked for 3s</button>
       <div data-testid="thinking-collapsible-content"><div data-markdown-root><p>private thought</p></div></div>
-      <div data-testid="planner-response-text" data-markdown-root><p>Answer ${turn} with <strong>bold</strong>.</p><pre><code>step(${turn})</code></pre></div></div>`;
+      <div data-testid="planner-response-text" data-markdown-root><p>${prefix}Answer ${turn} with <strong>bold</strong>.</p><pre><code>step(${turn})</code></pre></div></div>`;
   }
   function draw() {
     const loaded = TURNS * 2 - first;
@@ -45,4 +50,17 @@
   });
   draw();
   viewport.scrollTop = viewport.scrollHeight;
+  const rows = [...document.querySelectorAll('[data-testid="conversation-row-sidebar"]')];
+  rows.forEach((row, n) => row.addEventListener("click", event => {
+    event.preventDefault();
+    rows.forEach(other => other.dataset.selected = String(other === row));
+    list.innerHTML = "";
+    setTimeout(() => {
+      prefix = n ? `${row.textContent.trim()}: ` : "";
+      first = TURNS * 2 - PAGE * 2;
+      viewport.scrollTop = 0;
+      draw();
+      viewport.scrollTop = viewport.scrollHeight;
+    }, 200);
+  }));
 </script>

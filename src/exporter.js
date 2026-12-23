@@ -146,9 +146,12 @@
     if (globalThis.chatGPTExportRunning) return { started: false, error: t("errRunning") };
 
     // A conversation that sites.js read from the page (Google AI Mode, Antigravity).
-    const transcript = options?.transcript?.source && options.transcript.mapping ? options.transcript : null;
+    // "transcripts" holds several of them, for "All chats" and "Choose chats" on those sites.
+    const valid = item => Boolean(item?.source && item.mapping && MESSAGE_ID.test(String(item.conversation_id)));
+    const transcripts = (Array.isArray(options?.transcripts) ? options.transcripts : []).filter(valid);
+    const transcript = options?.transcript?.source && options.transcript.mapping ? options.transcript : transcripts[0] || null;
     const opts = {
-      scope: !transcript && ["all", "choose"].includes(options?.scope) ? options.scope : "current",
+      scope: (!transcript || transcripts.length) && ["all", "choose"].includes(options?.scope) ? options.scope : "current",
       formats: core.FORMATS.filter(format => options?.formats?.includes(format)),
       attachments: !transcript && options?.attachments !== false,
       textMode: options?.textMode === "2" ? "2" : "1",
@@ -170,7 +173,7 @@
     const explicitId = typeof options?.conversationId === "string" && UUID.test(options.conversationId) ? options.conversationId : null;
     const target = transcript ? { id: String(transcript.conversation_id), share: false } : explicitId ? { id: explicitId, share: false } : page.chat ? { id: page.chat, share: false } : page.share ? { id: page.share, share: true } : null;
     if (opts.scope === "current" && !target) return { started: false, error: t("errNoChat") };
-    if (opts.scope === "choose" && !selection.length) return { started: false, error: t("errNoSelection") };
+    if (opts.scope === "choose" && !transcript && !selection.length) return { started: false, error: t("errNoSelection") };
 
     globalThis.chatGPTExportRunning = true;
     if (globalThis.chatGPTExportDownloadUrl) URL.revokeObjectURL(globalThis.chatGPTExportDownloadUrl);
@@ -371,7 +374,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       // All chats / chats picked in the side panel / the open chat saved to a folder.
       // "All" skips attachments (memory and rate limits); with the gallery on, only images are downloaded.
       let conversations;
-      if (opts.scope === "choose") conversations = selection;
+      if (opts.scope !== "current" && transcripts.length) conversations = transcripts.map(item => ({ id: String(item.conversation_id), title: item.title, update_time: "", transcript: item }));
+      else if (opts.scope === "choose") conversations = selection;
       else if (opts.scope === "current") conversations = [{ id: target.id, title: transcript?.title || document.title.replace(/^ChatGPT\s*[-–—|]\s*/i, ""), update_time: "", share: target.share }];
       else {
         conversations = await core.listConversations(ctx);
@@ -384,13 +388,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         skipped = before - conversations.length;
       }
       const bulkOpts = { ...opts, formats: downloadFormats, attachments: opts.scope === "all" ? false : opts.attachments, sidebar: "multi" };
-      const entries = [], index = [], failures = [], printItems = [], gallery = [], exported = [];
+      const failures = (Array.isArray(options.readFailures) ? options.readFailures : []).map(item => ({ id: String(item.id), title: String(item.title), error: String(item.error) }));
+      const entries = [], index = [], printItems = [], gallery = [], exported = [];
       for (let i = 0; i < conversations.length; i++) {
         const item = conversations[i];
         const label = item.title || t("renderUntitled");
         update(t("statusBulk", [String(i + 1), String(conversations.length), label]), i / conversations.length);
         try {
-          let conversation = transcript;
+          let conversation = item.transcript || transcript;
           if (item.share) {
             try { conversation = await core.loadConversation(ctx, item.id, { share: true }); }
             catch (error) { if (controller.signal.aborted) throw error; conversation = conversationFromDom(); if (!conversation) throw error; }
@@ -428,14 +433,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       const link = row => ["chats", row.folder, linkFormat === "md" ? row.md : linkFormat === "html" ? row.html : `conversation.${linkFormat}`].map(encodeURIComponent).join("/");
       entries.push({ name: "index.md", data: encoder.encode(render.toIndexMarkdown(index, { t, link })) });
       if (downloadFormats.includes("html")) {
-        entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang })) });
+        entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang, brand: transcript ? t("panelTitle") : undefined })) });
         entries.push({ name: "assets/chats.js", data: encoder.encode(render.chatsData(index.map(row => ({ t: row.title, h: `chats/${row.folder}/conversation.html`, d: row.day })))) });
       }
       if (opts.gallery) entries.push({ name: "gallery.html", data: encoder.encode(render.toGalleryHtml(gallery, { t, lang: ctx.lang, multi: downloadFormats.includes("html") })) });
-      entries.push({ name: "download-report.json", data: encoder.encode(JSON.stringify({ exported_at: new Date().toISOString(), options: bulkOpts, total: conversations.length + skipped, exported: index.length, unchanged_skipped: skipped, failures }, null, 2)) });
+      entries.push({ name: "download-report.json", data: encoder.encode(JSON.stringify({ exported_at: new Date().toISOString(), options: bulkOpts, total: conversations.length + skipped + (options.readFailures?.length || 0), exported: index.length, unchanged_skipped: skipped, failures }, null, 2)) });
       entries.push({ name: "README.txt", data: encoder.encode(readme) });
       update(t("statusZipping"), 0);
-      offerFile(await zipWithProgress(entries), `chatgpt-chats-${dateStamp}.zip`);
+      offerFile(await zipWithProgress(entries), `${transcript ? transcript.source.tag : "chatgpt"}-chats-${dateStamp}.zip`);
       finish(doneMessage(), exported);
     }
 

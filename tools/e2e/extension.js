@@ -397,13 +397,32 @@ async function waitFor(fn, label, timeout = 15000) {
       await click("#messages-only");
     });
 
-    await step("Google AI Mode: a scope left on All chats is ignored there, without an error", async () => {
-      await click('input[name=scope][value=all]'); // as if chosen earlier on ChatGPT; the selector is hidden here
-      assert.strictEqual(await panel.evaluate("document.querySelector('#scope-row').hidden"), true);
-      assert.strictEqual(await panel.evaluate("document.querySelector('#download').disabled"), false);
-      assert.strictEqual(await panel.evaluate("document.querySelector('#status').textContent"), "");
-      await downloadMarkdown("ai mode with All chats chosen", "reverse");
-      assert.strictEqual(await panel.evaluate("chrome.storage.local.get('settings').then(s => s.settings.scope)"), "all");
+    // Downloads the ZIP of an "All chats" / "Choose chats" run and returns [file names, joined Markdown].
+    const downloadZip = async label => {
+      await panel.evaluate("progressByTab.clear(); renderProgress()");
+      await sleep(100);
+      const before = new Set(fs.readdirSync(downloads));
+      await click("#download");
+      const zipFile = await waitFor(async () => {
+        const s = await state();
+        if (s && (s.state === "error" || s.state === "cancelled")) throw new Error(`${label}: ${s.message}`);
+        return fs.readdirSync(downloads).find(f => !before.has(f) && f.endsWith(".zip"));
+      }, label, 90000);
+      const unzip = args => require("child_process").execFileSync("unzip", [...args]).toString();
+      const file = path.join(downloads, zipFile);
+      const result = [unzip(["-Z1", file]), unzip(["-p", file, "chats/*.md"]), zipFile, unzip(["-p", file, "download-report.json"])];
+      fs.unlinkSync(file);
+      return result;
+    };
+
+    await step("Google AI Mode: All chats opens every thread of the history", async () => {
+      await click('input[name=scope][value=all]');
+      assert.strictEqual(await panel.evaluate("document.querySelector('#scope-row').hidden"), false);
+      const [names, md, zipName, report] = await downloadZip("ai mode all");
+      assert.ok(zipName.startsWith("google-ai-mode-chats-"), zipName);
+      assert.ok(names.includes("Reversing lists") && names.includes("Sorting lists") && names.includes("index.md"), names);
+      assert.strictEqual(md.split("This is the second thread.").length, 2, md);
+      assert.deepStrictEqual(JSON.parse(report).failures, []);
       await click('input[name=scope][value=current]');
     });
 
@@ -429,6 +448,28 @@ async function waitFor(fn, label, timeout = 15000) {
       await worker.evaluate(`chrome.tabs.query({ url: "https://antigravity.google.com/*" }).then(([tab]) => quickExport(tab)).then(() => true)`);
       await newFile(before, f => f.endsWith(".md") && f.includes("Refactor"), "antigravity context menu");
       worker.close();
+    });
+
+    await step("Antigravity: All chats opens each sidebar chat and reads it completely", async () => {
+      assert.strictEqual(await bind("https://antigravity.google.com/*"), "antigravity");
+      await setFormats(["md"]);
+      await click('input[name=scope][value=all]');
+      const [names, md, , report] = await downloadZip("antigravity all");
+      for (const title of ["Refactor the parser", "Write the tests", "Fix the build"]) assert.ok(names.includes(title), names);
+      for (const prefix of ["", "Write the tests: ", "Fix the build: "]) {
+        for (let n = 1; n <= 12; n++) assert.ok(md.includes(`\n${prefix}Answer ${n} with`), `${prefix}Answer ${n} missing`);
+      }
+      assert.deepStrictEqual(JSON.parse(report).failures, []);
+    });
+
+    await step("Antigravity: Choose chats lists the sidebar and exports only the picked one", async () => {
+      await click('input[name=scope][value=choose]');
+      await waitFor(() => panel.evaluate("listState === 'ready'"), "list");
+      assert.strictEqual(await panel.evaluate("document.querySelectorAll('#pick-list .row').length"), 3);
+      await click("#pick-none");
+      await click("#pick-list .row:nth-child(3) input");
+      const [names] = await downloadZip("antigravity choose");
+      assert.ok(names.includes("Fix the build") && !names.includes("Write the tests") && !names.includes("Refactor"), names);
     });
 
     await step("no script errors in the side panel", async () => {

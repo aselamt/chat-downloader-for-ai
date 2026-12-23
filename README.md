@@ -2,7 +2,7 @@
 
 [Türkçe](README.tr.md)
 
-A Chrome extension (Manifest V3) that saves your AI chats to your own device as PDF, Word, Markdown, HTML, TXT or JSON. It supports ChatGPT (with attachments and bulk export), [Google AI Mode and Antigravity](#google-ai-mode-and-antigravity) (the open conversation). It runs in the browser side panel and works entirely locally: no server, no analytics, no tracking.
+A Chrome extension (Manifest V3) that saves your AI chats to your own device as PDF, Word, Markdown, HTML, TXT or JSON. It supports ChatGPT (with attachments and bulk export), [Google AI Mode and Antigravity](#google-ai-mode-and-antigravity) (conversations, one or many). It runs in the browser side panel and works entirely locally: no server, no analytics, no tracking.
 
 ![Side panel](store/screenshot-1-en.png)
 
@@ -10,7 +10,7 @@ A Chrome extension (Manifest V3) that saves your AI chats to your own device as 
 
 ## Features
 
-These apply to ChatGPT. [The Google sites](#google-ai-mode-and-antigravity) support the open conversation only.
+These apply to ChatGPT. [The Google sites](#google-ai-mode-and-antigravity) support the open, all or chosen conversations.
 
 - **Scope:** the open chat, all chats, or only the chats you pick, with search and project / no project / archived / GPT / date filters.
 - **Message selection:** tick individual messages, Shift-click a range, or use "answers only" / "my prompts only".
@@ -49,16 +49,16 @@ Open the conversation, open the side panel and press **Download**. The context m
 
 | Site | Address | What is read |
 |---|---|---|
-| Google AI Mode | `www.google.com/search?udm=50…` (country domains such as `google.de` are not supported) | The thread on the page: your questions, the answers and their source links. |
-| Antigravity on the web | `antigravity.google.com` | The open chat. The extension scrolls through it to load older messages, so keep the tab in front until it finishes. |
+| Google AI Mode | `www.google.com/search?udm=50…` (country domains such as `google.de` are not supported) | The thread on the page: your questions, the answers and their source links. "All chats" opens each thread linked in the history panel, so open that panel first. |
+| Antigravity on the web | `antigravity.google.com` | The open chat, or every chat in the sidebar, opened one after the other. The extension scrolls to load older messages, so keep the tab and the side panel open until it finishes. |
 
 These sites offer no conversation API to the extension, so it reads the page itself:
 
-- Only the open conversation can be saved. "All chats", "Choose chats", attachments, the gallery and the on-page button are ChatGPT only.
+- "Open chat", "All chats" and "Choose chats" work. Attachments, the gallery, incremental backups and the on-page button are ChatGPT only. Chats in collapsed sidebar groups or behind a "show more" button are not listed.
 - All output formats, message selection, Obsidian mode and saving to a folder work. JSON holds the captured text in ChatGPT's conversation shape, not the site's raw data.
 - Antigravity's collapsed reasoning and tool steps are left out. Images in answers are not downloaded: Markdown keeps their original address, and HTML and PDF do not show them.
 - A change in either site's markup can break the capture or leave parts out. Compare the file with the page.
-- This support is tested against mock pages built from third-party descriptions of the two sites, not against the live sites.
+- This support is tested against mock pages built from third-party descriptions of the two sites, not against the live sites. The history list ("All chats") in particular relies on assumptions about their markup.
 
 ## Install from source
 

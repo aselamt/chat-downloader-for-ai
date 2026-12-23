@@ -551,7 +551,13 @@
     "message": "Antigravity-Chat"
   },
   "siteNote": {
-    "message": "Auf dieser Website wird nur der offene Chat so exportiert, wie er auf der Seite erscheint. Dateien werden nicht geladen, Bilder bleiben Links, eingeklappte Denk- und Werkzeugschritte fehlen."
+    "message": "Auf dieser Website werden Chats so exportiert, wie sie auf der Seite erscheinen. Für alle Chats wird einer nach dem anderen geöffnet: Lass den Tab im Vordergrund. Öffne bei AI Mode zuerst den Verlauf. Dateien werden nicht geladen, eingeklappte Denk- und Werkzeugschritte fehlen."
+  },
+  "errNoSiteList": {
+    "message": "Kein Chatverlauf auf der Seite gefunden. Öffne die Seitenleiste (bei AI Mode den Verlauf) und versuche es erneut; vielleicht wurde auch die Website geändert."
+  },
+  "errSiteOpen": {
+    "message": "Der Chat konnte nicht geöffnet werden."
   },
   "errNoTranscript": {
     "message": "Auf der Seite wurde keine Unterhaltung gefunden. Öffne eine und warte, bis die Antwort fertig ist; klappt es dann nicht, wurde die Website vermutlich geändert."

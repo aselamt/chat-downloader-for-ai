@@ -551,7 +551,13 @@
     "message": "Chat do Antigravity"
   },
   "siteNote": {
-    "message": "Neste site só o chat aberto é exportado, como aparece na página. Arquivos não são baixados, imagens ficam como links e etapas recolhidas de raciocínio e ferramentas ficam de fora."
+    "message": "Neste site os chats são exportados como aparecem na página. Para todos os chats, cada um é aberto em sequência: mantenha a aba em primeiro plano. No AI Mode, abra antes o histórico. Arquivos não são baixados e etapas recolhidas de raciocínio e ferramentas ficam de fora."
+  },
+  "errNoSiteList": {
+    "message": "Nenhum histórico de chats encontrado na página. Abra a barra lateral (no AI Mode, o histórico) e tente de novo; o site também pode ter mudado."
+  },
+  "errSiteOpen": {
+    "message": "Não foi possível abrir o chat."
   },
   "errNoTranscript": {
     "message": "Nenhuma conversa encontrada na página. Abra uma e espere a resposta terminar; se ainda falhar, o site pode ter mudado."

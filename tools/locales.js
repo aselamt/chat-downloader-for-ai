@@ -172,7 +172,9 @@ const tr = {
   // Google AI Mode and Antigravity
   tabAiMode: "Google AI Mode sohbeti",
   tabAntigravity: "Antigravity sohbeti",
-  siteNote: "Bu sitede yalnızca açık sohbet, ekranda görünen haliyle indirilir. Dosyalar indirilmez; görseller bağlantı olarak kalır, kapalı akıl yürütme ve araç adımları dahil edilmez.",
+  siteNote: "Bu sitede sohbetler ekranda görünen haliyle indirilir. Tüm sohbetler için her sohbet sırayla açılır: sekme önde kalsın. AI Mode'da önce geçmiş panelini aç. Dosyalar indirilmez; kapalı akıl yürütme ve araç adımları dahil edilmez.",
+  errNoSiteList: "Sayfada sohbet geçmişi bulunamadı. Kenar çubuğunu (AI Mode'da geçmiş panelini) açıp yeniden dene; sitenin yapısı değişmiş de olabilir.",
+  errSiteOpen: "Sohbet açılamadı.",
   errNoTranscript: "Sayfada sohbet bulunamadı. Bir konuşma açıp cevabın tamamlanmasını bekle; yine olmazsa sitenin yapısı değişmiş olabilir.",
   errTranscriptIncomplete: "Eski mesajların tamamı yüklenemedi; sohbetin en başına kaydırıp yeniden dene. İndirme sürerken sekme açık kalmalı.",
   errStaleMessages: "Açık sohbet değişmiş; mesaj listesi yenilendi. Seçimini kontrol edip yeniden indir.",
@@ -349,7 +351,9 @@ const en = {
   // Google AI Mode and Antigravity
   tabAiMode: "Google AI Mode chat",
   tabAntigravity: "Antigravity chat",
-  siteNote: "On this site only the open chat is exported, as shown on the page. Files are not downloaded, images stay as links, and collapsed reasoning and tool steps are left out.",
+  siteNote: "On this site chats are exported as shown on the page. For all chats, each one is opened in turn, so keep the tab in front. On AI Mode, open the history panel first. Files are not downloaded, and collapsed reasoning and tool steps are left out.",
+  errNoSiteList: "No chat history found on the page. Open the sidebar (on AI Mode, the history panel) and try again; the site may also have changed.",
+  errSiteOpen: "The chat could not be opened.",
   errNoTranscript: "No conversation found on the page. Open one and wait for the answer to finish; if it still fails, the site may have changed.",
   errTranscriptIncomplete: "Not all older messages could be loaded; scroll to the start of the chat and try again. Keep the tab in front while it downloads.",
   errStaleMessages: "The open chat has changed, so the message list was reloaded. Check your selection and download again.",

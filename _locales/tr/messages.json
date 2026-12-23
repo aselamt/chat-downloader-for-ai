@@ -551,7 +551,13 @@
     "message": "Antigravity sohbeti"
   },
   "siteNote": {
-    "message": "Bu sitede yalnızca açık sohbet, ekranda görünen haliyle indirilir. Dosyalar indirilmez; görseller bağlantı olarak kalır, kapalı akıl yürütme ve araç adımları dahil edilmez."
+    "message": "Bu sitede sohbetler ekranda görünen haliyle indirilir. Tüm sohbetler için her sohbet sırayla açılır: sekme önde kalsın. AI Mode'da önce geçmiş panelini aç. Dosyalar indirilmez; kapalı akıl yürütme ve araç adımları dahil edilmez."
+  },
+  "errNoSiteList": {
+    "message": "Sayfada sohbet geçmişi bulunamadı. Kenar çubuğunu (AI Mode'da geçmiş panelini) açıp yeniden dene; sitenin yapısı değişmiş de olabilir."
+  },
+  "errSiteOpen": {
+    "message": "Sohbet açılamadı."
   },
   "errNoTranscript": {
     "message": "Sayfada sohbet bulunamadı. Bir konuşma açıp cevabın tamamlanmasını bekle; yine olmazsa sitenin yapısı değişmiş olabilir."

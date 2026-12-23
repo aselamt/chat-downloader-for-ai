@@ -160,7 +160,9 @@ module.exports = {
   // Google AI Mode and Antigravity
   tabAiMode: "Chat do Google AI Mode",
   tabAntigravity: "Chat do Antigravity",
-  siteNote: "Neste site só o chat aberto é exportado, como aparece na página. Arquivos não são baixados, imagens ficam como links e etapas recolhidas de raciocínio e ferramentas ficam de fora.",
+  siteNote: "Neste site os chats são exportados como aparecem na página. Para todos os chats, cada um é aberto em sequência: mantenha a aba em primeiro plano. No AI Mode, abra antes o histórico. Arquivos não são baixados e etapas recolhidas de raciocínio e ferramentas ficam de fora.",
+  errNoSiteList: "Nenhum histórico de chats encontrado na página. Abra a barra lateral (no AI Mode, o histórico) e tente de novo; o site também pode ter mudado.",
+  errSiteOpen: "Não foi possível abrir o chat.",
   errNoTranscript: "Nenhuma conversa encontrada na página. Abra uma e espere a resposta terminar; se ainda falhar, o site pode ter mudado.",
   errTranscriptIncomplete: "Não foi possível carregar todas as mensagens antigas; role até o início do chat e tente de novo. Mantenha a aba em primeiro plano durante o download.",
   errStaleMessages: "O chat aberto mudou e a lista de mensagens foi recarregada. Confira a seleção e baixe de novo.",

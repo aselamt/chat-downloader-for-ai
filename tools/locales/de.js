@@ -160,7 +160,9 @@ module.exports = {
   // Google AI Mode and Antigravity
   tabAiMode: "Google-AI-Mode-Chat",
   tabAntigravity: "Antigravity-Chat",
-  siteNote: "Auf dieser Website wird nur der offene Chat so exportiert, wie er auf der Seite erscheint. Dateien werden nicht geladen, Bilder bleiben Links, eingeklappte Denk- und Werkzeugschritte fehlen.",
+  siteNote: "Auf dieser Website werden Chats so exportiert, wie sie auf der Seite erscheinen. Für alle Chats wird einer nach dem anderen geöffnet: Lass den Tab im Vordergrund. Öffne bei AI Mode zuerst den Verlauf. Dateien werden nicht geladen, eingeklappte Denk- und Werkzeugschritte fehlen.",
+  errNoSiteList: "Kein Chatverlauf auf der Seite gefunden. Öffne die Seitenleiste (bei AI Mode den Verlauf) und versuche es erneut; vielleicht wurde auch die Website geändert.",
+  errSiteOpen: "Der Chat konnte nicht geöffnet werden.",
   errNoTranscript: "Auf der Seite wurde keine Unterhaltung gefunden. Öffne eine und warte, bis die Antwort fertig ist; klappt es dann nicht, wurde die Website vermutlich geändert.",
   errTranscriptIncomplete: "Nicht alle älteren Nachrichten konnten geladen werden; scrolle zum Anfang des Chats und versuche es erneut. Lass den Tab währenddessen im Vordergrund.",
   errStaleMessages: "Der offene Chat hat gewechselt, die Nachrichtenliste wurde neu geladen. Prüfe die Auswahl und lade erneut herunter.",

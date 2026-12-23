@@ -160,7 +160,9 @@ module.exports = {
   // Google AI Mode and Antigravity
   tabAiMode: "Google AI 模式对话",
   tabAntigravity: "Antigravity 对话",
-  siteNote: "在此网站上只能按页面显示的内容导出当前对话。不下载文件，图片保留为链接，折叠的推理和工具步骤不包含在内。",
+  siteNote: "在此网站上按页面显示的内容导出对话。导出所有对话时会逐个打开，请让该标签页保持在前台。在 AI Mode 中请先打开历史记录面板。不下载文件，折叠的推理和工具步骤不包含在内。",
+  errNoSiteList: "页面上没有找到对话历史。请打开侧边栏（AI Mode 中为历史记录面板）后重试；也可能是网站改版了。",
+  errSiteOpen: "无法打开该对话。",
   errNoTranscript: "页面上没有找到对话。请打开一个对话并等回答完成；如果仍然失败，可能是网站改版了。",
   errTranscriptIncomplete: "未能加载全部较早的消息；请滚动到对话开头后重试。下载期间请保持该标签页在前台。",
   errStaleMessages: "当前对话已切换，消息列表已重新加载。请检查所选内容后再次下载。",
