@@ -8,7 +8,7 @@ const status = $("#status");
 const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/core.js", "src/exporter.js"];
 const SETTING_FIELDS = ["scope", "formats", "attachments", "textMode", "steps", "obsidian", "gallery", "saveMode", "incremental", "messagesOnly"];
 
-let tab = null;                 // active tab (url/title are only visible for chatgpt.com tabs)
+let tab = null;                 // active tab (url/title are only visible on sites the extension may access)
 let windowId = null;
 let conversations = null;       // [{ id, title, update_time, archived, project, gpt }]
 let listState = "idle";         // idle | loading | error | ready

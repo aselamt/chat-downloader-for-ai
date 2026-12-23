@@ -10,7 +10,7 @@ A Chrome extension (Manifest V3) that saves your AI chats to your own device as 
 
 ## Features
 
-For ChatGPT; [the Google sites](#google-ai-mode-and-antigravity) support the open conversation only.
+These apply to ChatGPT. [The Google sites](#google-ai-mode-and-antigravity) support the open conversation only.
 
 - **Scope:** the open chat, all chats, or only the chats you pick, with search and project / no project / archived / GPT / date filters.
 - **Message selection:** tick individual messages, Shift-click a range, or use "answers only" / "my prompts only".
