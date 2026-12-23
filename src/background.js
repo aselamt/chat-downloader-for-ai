@@ -1,0 +1,72 @@
+// Background: side panel behavior, keyboard shortcut, context menu, the on-page "Download" button and the PDF print tab.
+importScripts("sites.js");
+const { sites } = globalThis.__csi;
+const t = key => chrome.i18n.getMessage(key) || key;
+const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/core.js", "src/exporter.js"];
+const CHAT_LINK = /^https:\/\/chatgpt\.com\/(?:g\/[^/]+\/)?c\/([a-f0-9-]{36})(?:[/?#]|$)/i;
+const DEFAULTS = { formats: ["md", "html"], attachments: true, textMode: "1", steps: false, obsidian: false, gallery: false };
+const SITE_PAGES = ["https://www.google.com/search?*udm=50*", "https://antigravity.google.com/*"];
+const prints = new Map(); // id → print HTML (print.html reads it once)
+
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: "csi-export-link", title: t("menuExportLink"), contexts: ["link"], targetUrlPatterns: ["https://chatgpt.com/c/*", "https://chatgpt.com/g/*/c/*"] });
+    chrome.contextMenus.create({ id: "csi-export-page", title: t("menuExportPage"), contexts: ["page"], documentUrlPatterns: ["https://chatgpt.com/c/*", "https://chatgpt.com/g/*", "https://chatgpt.com/share/*", ...SITE_PAGES] });
+    chrome.contextMenus.create({ id: "csi-open-panel", title: t("menuOpenPanel"), contexts: ["page", "link"], documentUrlPatterns: ["https://chatgpt.com/*", ...SITE_PAGES] });
+  });
+});
+
+// Exports the open (or linked) chat with the last side panel settings. Folder mode only works from the side panel.
+async function quickExport(tab, conversationId = null) {
+  if (!tab?.id) return;
+  const { settings = {} } = await chrome.storage.local.get("settings");
+  const options = { ...DEFAULTS, ...settings, scope: "current", saveMode: "zip", conversationId };
+  delete options.selection;
+  delete options.messageIds;
+  if (!options.formats?.length) options.formats = DEFAULTS.formats;
+  try {
+    if (sites.kindOf(tab.url)) {
+      try { options.transcript = await sites.fromTab(tab.id, t); }
+      catch (error) {
+        // There is no panel to show the reason in, so it is shown on the page.
+        await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: message => alert(message), args: [error.message] });
+        return;
+      }
+    }
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: FILES });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: opts => globalThis.chatGPTExporter(opts), args: [options] });
+  } catch (error) {
+    console.warn("Chat Downloader for AI:", error.message);
+  }
+}
+
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === "csi-open-panel" && tab) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  else if (info.menuItemId === "csi-export-link") quickExport(tab, info.linkUrl?.match(CHAT_LINK)?.[1] || null);
+  else if (info.menuItemId === "csi-export-page") quickExport(tab);
+});
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === "open-side-panel" && tab?.windowId !== undefined) chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Only messages from this extension's own scripts are handled.
+  if (sender.id !== chrome.runtime.id) return;
+  if (message?.type === "csi-quick-export" && sender.tab) {
+    quickExport(sender.tab);
+  } else if (message?.type === "csi-print" && typeof message.html === "string") {
+    const id = crypto.randomUUID();
+    prints.set(id, message.html);
+    setTimeout(() => prints.delete(id), 10 * 60 * 1000);
+    chrome.tabs.create({ url: chrome.runtime.getURL(`print.html#${id}`), index: sender.tab ? sender.tab.index + 1 : undefined })
+      .then(() => sendResponse({ ok: true }), error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  } else if (message?.type === "csi-print-get") {
+    const html = prints.get(message.id);
+    prints.delete(message.id);
+    sendResponse({ html: html ?? null });
+  }
+});
