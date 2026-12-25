@@ -9,7 +9,8 @@ const assert = require("assert");
 const [chrome, out] = process.argv.slice(2);
 const root = path.join(__dirname, "..", "..");
 const PORT = 9340;
-const MOCKED = ["chatgpt.com", "www.google.com", "antigravity.google.com", "antigravity.static.usercontent.goog"]; // served by server.py
+const MOCKED = ["chatgpt.com", "www.google.com", "antigravity.google.com", "antigravity.static.usercontent.goog",
+  "claude.ai", "chat.deepseek.com", "grok.com", "x.com", "chat.qwen.ai", "chat.mistral.ai", "www.perplexity.ai", "gemini.google.com"]; // served by server.py
 const LANG = process.env.E2E_LANG || "en";  // side panel UI language (for Store screenshots; macOS ignores --lang)
 const tag = `-${LANG}`;
 const TITLES = require("../fixture.js").chatTitles[LANG === "tr" ? "tr" : "en"]; // start server.py with the same E2E_LANG
@@ -430,6 +431,78 @@ async function waitFor(fn, label, timeout = 15000) {
       await newFile(before, f => f.endsWith(".md") && f.includes("Refactor"), "antigravity context menu");
       worker.close();
     });
+
+    // The other sites: [name, chat URL, tab pattern, chat title, question, tag of the bulk ZIP]
+    const SITES = [
+      ["Claude", "https://claude.ai:8765/chat/11111111-aaaa-1111-aaaa-111111111111", "https://claude.ai/*", "Claude mock chat", "Claude question", "claude"],
+      ["DeepSeek", "https://chat.deepseek.com:8765/a/chat/s/22222222-aaaa-2222-aaaa-222222222222", "https://chat.deepseek.com/*", "DeepSeek mock chat", "DeepSeek question", "deepseek"],
+      ["Grok (grok.com)", "https://grok.com:8765/c/33333333-3333-3333-3333-333333333333", "https://grok.com/*", "Grok mock chat", "Grok question", "grok"],
+      ["Grok (x.com)", "https://x.com:8765/i/grok?conversation=1800000000000000001", "https://x.com/*", "X Grok mock chat", "X question", "grok-x"],
+      ["Qwen", "https://chat.qwen.ai:8765/c/44444444-aaaa-4444-aaaa-444444444444", "https://chat.qwen.ai/*", "Qwen mock chat", "Qwen question", "qwen"],
+      ["Mistral", "https://chat.mistral.ai:8765/chat/55555555-aaaa-5555-aaaa-555555555555", "https://chat.mistral.ai/*", "Mistral mock chat", "Mistral question", "mistral"],
+      ["Perplexity", "https://www.perplexity.ai:8765/search/what-is-a-zip-file-abc123", "https://www.perplexity.ai/*", "Perplexity mock chat", "Perplexity question", "perplexity"]
+    ];
+    const download = async (label, test) => {
+      await panel.evaluate("progressByTab.clear(); renderProgress()");
+      await sleep(100);
+      const before = Date.now() - 50;
+      await click("#download");
+      const s = await lastState(label);
+      assert.strictEqual(s.state, "done", s.message);
+      return newFile(before, test, label);
+    };
+    for (const [name, url, pattern, title, question, tag] of SITES) {
+      await step(`${name}: open chat (with contents and a file name pattern), message selection, all chats`, async () => {
+        await open(url);
+        await sleep(900);
+        assert.strictEqual(await bind(pattern), "chat");
+        await click('input[name=scope][value=current]');
+        await panel.evaluate(`form.elements.toc.checked = true; form.elements.fileName.value = "{site} {title}"; form.dispatchEvent(new Event("change", { bubbles: true }))`);
+        assert.strictEqual(await panel.evaluate("document.querySelector('#attachment-fieldset').hidden && document.querySelector('#gallery-row').hidden && !document.querySelector('#site-note').hidden"), true);
+        await setFormats(["md"]);
+        const file = await download(`${name} md`, f => f === `${tag} ${title}.md`);
+        const md = fs.readFileSync(path.join(downloads, file), "utf8");
+        for (const piece of [`# ${title}`, "## Contents", question, "Mock answer with **bold** text.", "```js\nconst x = 1;\n```"]) assert.ok(md.includes(piece), `${piece} missing:\n${md}`);
+        await setFormats(["csv"]);
+        const csv = fs.readFileSync(path.join(downloads, await download(`${name} csv`, f => f.endsWith(".csv") && f.includes(title))), "utf8");
+        assert.ok(csv.includes('"index"') && csv.includes(question), csv);
+
+        await setFormats(["md"]);
+        await click("#messages-only");
+        await waitFor(() => panel.evaluate("messageState === 'ready'"), "message list");
+        assert.strictEqual(await panel.evaluate("document.querySelectorAll('#msg-list .row').length"), 2);
+        await click("#msg-prompts");
+        fs.unlinkSync(path.join(downloads, file));
+        const only = fs.readFileSync(path.join(downloads, await download(`${name} selection`, f => f === `${tag} ${title}.md`)), "utf8");
+        assert.ok(only.includes(question) && !only.includes("Mock answer"), only);
+        await click("#messages-only");
+
+        await setFormats(["md", "html", "pdf", "docx"].filter(f => f !== "pdf"));
+        await click('input[name=scope][value=all]');
+        const zipFile = await download(`${name} all`, f => f.startsWith(`${tag}-chats-`) && f.endsWith(".zip"));
+        const list = unzipList(zipFile);
+        assert.ok(/chats\/[^/]+\/conversation\.docx/.test(list) && list.includes("index.html") && list.includes("README.txt"), list);
+        fs.unlinkSync(path.join(downloads, zipFile));
+        await click('input[name=scope][value=choose]');
+        await waitFor(() => panel.evaluate("listState === 'ready'"), "chat list");
+        assert.strictEqual(await panel.evaluate("[...document.querySelectorAll('#pick-list .t')].map(e => e.textContent).join()"), title);
+        await click('input[name=scope][value=current]');
+      });
+    }
+
+    await step("Gemini: the chat on the page is read, older turns included", async () => {
+      await open("https://gemini.google.com:8765/app/0123456789abcdef");
+      await sleep(900);
+      assert.strictEqual(await bind("https://gemini.google.com/*"), "gemini");
+      await setFormats(["md"]);
+      const md = fs.readFileSync(path.join(downloads, await download("gemini", f => f.startsWith("gemini ") && f.endsWith(".md"))), "utf8");
+      for (const piece of ["# Sorting a list", "What is a list?", "An ordered collection.", "How do I sort a list?", "## Gemini", "Use **sorted**.", "$O(n \\log n)$", "```python\nsorted(items)\n```", "$$"])
+        assert.ok(md.includes(piece), `${piece} missing:\n${md}`);
+      assert.ok(md.indexOf("What is a list?") < md.indexOf("How do I sort"), md);
+      for (const piece of ["private thought", "You said", "Copy"]) assert.ok(!md.includes(piece), `${piece} leaked:\n${md}`);
+    });
+    await panel.evaluate(`form.elements.toc.checked = false; form.elements.fileName.value = ""; form.dispatchEvent(new Event("change", { bubbles: true }))`);
+    await shot("panel-sites");
 
     await step("no script errors in the side panel", async () => {
       assert.deepStrictEqual(panel.errors, []);

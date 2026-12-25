@@ -1,8 +1,9 @@
 """Local HTTPS server for e2e tests (chatgpt.com and google.com are HSTS-preloaded, so it must be https).
 Usage: [E2E_LANG=en|tr] python3 tools/e2e/server.py <port> <output-dir> <cert.pem> <key.pem>
 /c/<uuid> serves a plain chat page; /api and /backend-api serve a mock ChatGPT API.
-By Host header, the same server also stands in for Google AI Mode and the Antigravity web app (tools/e2e/fixtures)."""
+By Host header, the same server also stands in for the other supported sites (sites_mock.py, tools/e2e/fixtures)."""
 import base64, http.server, json, os, re, ssl, subprocess, sys, time, urllib.parse
+import sites_mock
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PORT, OUT, CERT, KEY = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
@@ -53,9 +54,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_response(200); self.send_header("content-type", "text/html; charset=utf-8"); self.send_header("content-length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def fixture(self, name):
         with open(os.path.join(ROOT, "tools", "e2e", "fixtures", name), encoding="utf-8") as f: self.send_html(f.read())
+    def site(self, url, body=None):
+        """Answers for the sites of sites_mock.py; False when the request is for someone else."""
+        host = self.headers.get("host", "").split(":")[0]
+        if host not in sites_mock.HOSTS: return False
+        answer = sites_mock.api(host, url.path, urllib.parse.parse_qs(url.query), self.headers, body)
+        if answer: self.send_json(answer[1], answer[0])
+        else: self.send_html(sites_mock.page(host, os.path.join(ROOT, "tools", "e2e", "fixtures")))
+        return True
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         host = self.headers.get("host", "").split(":")[0]
+        if self.site(url): return
         if host == "www.google.com": return self.fixture("aimode.html")
         if host == "antigravity.static.usercontent.goog": return self.fixture("antigravity.html")
         if host == "antigravity.google.com":  # the app itself runs in a cross-origin frame
@@ -76,6 +86,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         p = urllib.parse.urlparse(path).path
         return super().translate_path(p)
     def do_POST(self):
+        if self.headers.get("host", "").split(":")[0] in sites_mock.HOSTS:
+            return self.site(urllib.parse.urlparse(self.path), self.rfile.read(int(self.headers.get("content-length", 0))))
         name = os.path.basename(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name", ["out.bin"])[0])
         data = self.rfile.read(int(self.headers.get("content-length", 0)))
         open(os.path.join(OUT, name), "wb").write(data)

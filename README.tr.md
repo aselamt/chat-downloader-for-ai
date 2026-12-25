@@ -2,28 +2,42 @@
 
 [English](README.md)
 
-Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT veya JSON olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Google AI Mode ve Antigravity](#google-ai-mode-ve-antigravity)'yi (açık konuşma) destekler. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
+Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT, CSV veya JSON olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity](#toplu-indirme-destekleyen-diğer-siteler)'yi (toplu indirme ile), [Gemini, Google AI Mode ve Antigravity](#sayfadan-okunan-siteler)'yi (açık konuşma) destekler. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
 
 ![Yan panel](store/screenshot-1-tr.png)
 
-> Eklenti OpenAI veya Google ile bağlantılı değildir; bu şirketlerce onaylanmamış veya desteklenmemektedir. "ChatGPT" OpenAI'nin, "Google" ve "Antigravity" Google'ın ticari markasıdır. Eklenti ChatGPT'nin resmî olmayan dahili uç noktalarına ve Google sitelerinin sayfa yapısına dayanır; bunlar haber verilmeden değişebilir.
+> Eklenti desteklenen sitelerin hiçbirinin sahibiyle bağlantılı değildir; ürün adları sahiplerinin markalarıdır. Resmî olmayan dahili uç noktalara ve sayfa yapılarına dayanır; bunlar haber verilmeden değişebilir. **ChatGPT dışındaki sitelerin desteği taklit sayfa ve API'lerle test edildi; canlı sitelerde denenmedi.**
 
-## Google AI Mode ve Antigravity
+## Toplu indirme destekleyen diğer siteler
+
+Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity, zaten açık olan oturumunuzla her sitenin kendi dahili API'sinden okunur. Açık sohbet, tüm sohbetler, sohbet seçme, mesaj seçimi, tüm biçimler ve artımlı yedek çalışır. Ek dosyalar indirilmez; adları (Claude'da çıkarılmış metinleri de) yazılır.
+
+| Site | Sohbet adresi |
+|---|---|
+| Claude | `claude.ai/chat/…` |
+| DeepSeek | `chat.deepseek.com/a/chat/s/…` |
+| Grok | `grok.com/c/…` |
+| X üzerinde Grok | `x.com/i/grok?conversation=…` |
+| Qwen | `chat.qwen.ai/c/…` |
+| Mistral (Le Chat) | `chat.mistral.ai/chat/…` veya `/work/…` |
+| Perplexity | `www.perplexity.ai/search/…` |
+
+Bu API'lerin hiçbiri belgelenmiş değildir. Uyarlamalar açık kaynak dışa aktarma araçlarının kullandığı istek ve yanıt yapılarına göre yazıldı ve **canlı sitelerde denenmedi**; site farklı davranırsa hata iletisi alırsınız veya içerik eksik kalabilir. Dosyayı sohbetle karşılaştırın.
+
+## Sayfadan okunan siteler
 
 Konuşmayı açın, yan paneli açıp **İndir**'e basın. Sağ tık menüsü de çalışır.
 
 | Site | Adres | Ne okunur |
 |---|---|---|
+| Gemini | `gemini.google.com/app/…` | Açık sohbet; eklenti eski mesajları yüklemek için en üste kaydırır. |
 | Google AI Mode | `www.google.com/search?udm=50…` (`google.com.tr` gibi ülke alan adları desteklenmez) | Sayfadaki konuşma: sorularınız, cevaplar ve kaynak bağlantıları. |
 | Web'de Antigravity | `antigravity.google.com` | Açık sohbet. Eklenti eski mesajları yüklemek için sohbeti kaydırır; bitene kadar sekme önde kalmalı. |
 
-Bu siteler eklentiye bir konuşma API'si sunmadığı için sayfanın kendisi okunur:
-
-- Yalnızca açık konuşma kaydedilebilir. "Tüm sohbetler", "Sohbet seç", ekler, galeri ve sayfadaki düğme yalnızca ChatGPT içindir.
-- Tüm biçimler, mesaj seçimi, Obsidian modu ve klasöre kaydetme çalışır. JSON, sitenin ham verisi değil, okunan metnin ChatGPT konuşma yapısındaki hâlidir.
-- Antigravity'nin kapalı duran düşünme ve araç adımları alınmaz. Cevaplardaki görseller indirilmez: Markdown özgün adreslerini tutar, HTML ve PDF'te görünmezler.
-- Sitelerin sayfa yapısı değişirse okuma bozulabilir veya eksik kalabilir. Dosyayı sayfayla karşılaştırın.
-- Bu destek, iki site için üçüncü taraf kaynaklardan yola çıkılarak hazırlanmış taklit sayfalarla test edildi; canlı sitelerde test edilmedi.
+- Yalnızca açık konuşma kaydedilebilir. "Tüm sohbetler", "Sohbet seç", ekler, galeri ve sayfadaki düğme yoktur.
+- Tüm biçimler, mesaj seçimi, Obsidian modu ve klasöre kaydetme çalışır. JSON, sitenin ham verisi değil, okunan metindir.
+- Kapalı duran düşünme ve araç adımları alınmaz. Cevaplardaki görseller indirilmez.
+- Sitelerin sayfa yapısı değişirse okuma bozulabilir veya eksik kalabilir. Bu destek taklit sayfalarla test edildi; canlı sitelerde test edilmedi.
 
 ## Kurulum (geliştirici modu)
 
@@ -35,7 +49,7 @@ Chrome 120 veya üstü gerekir.
 
 ## Kullanım
 
-1. chatgpt.com'da bir sohbet açın. Adres `/c/…` ya da bir paylaşım bağlantısı (`/share/…`) olmalı.
+1. Desteklenen bir sitede sohbet açın (chatgpt.com'da adres `/c/…` ya da `/share/…` olmalı).
 2. Eklenti simgesine tıklayın veya **Alt+Shift+D**'ye basın. Yan panel açılır ve açık kalır.
 3. Kapsamı seçin:
    - **Açık sohbet:** İsterseniz **Yalnızca seçtiğim mesajlar** ile mesajları tek tek işaretleyin.
@@ -57,6 +71,9 @@ Yan panel dışında iki yol daha var:
 | HTML | ChatGPT görünümündedir. Formüller MathML ile çizilir, kod kopyalanabilir. Toplu dışa aktarmada `index.html` oluşturulur; sol panelde tüm sohbetler ve arama bulunur. |
 | PDF | Yeni sekmede yazdırma penceresi açılır; hedef olarak **PDF olarak kaydet**'i seçin. Görseller gömülüdür, sunucu kullanılmaz. Birden çok sohbet tek PDF'e girer, her biri yeni sayfada başlar. |
 | Word (.docx) | Başlıklar, listeler, tablolar, kod, bağlantılar ve görseller dahildir. Formüller LaTeX metni olarak yazılır. |
+| CSV | Her mesaj bir satır (Excel ile açılır). |
+| İçindekiler ekle | Sorularınızın listesini belgenin başına koyar (Markdown, HTML, TXT, PDF, Word). |
+| Dosya adı (Gelişmiş) | Tek sohbet için kalıp: `{title}`, `{date}`, `{site}`, `{id}`. |
 | TXT / JSON | TXT düz metindir. JSON, sunucunun ham verisidir ve tüm dalları içerir. |
 | Ekleri de indir | Yüklenen dosyalar, görseller ve ChatGPT'nin ürettiği dosyalar eklenir. `sandbox:` bağlantıları ZIP'teki dosyaya çevrilir. |
 | Görsel galerisi | Üretilenler dahil tüm görselleri `gallery.html` sayfasında toplar. |
@@ -95,7 +112,7 @@ Arayüz tarayıcı diline göre seçilir: Türkçe, English, Deutsch, Español, 
 
 ## Gizlilik
 
-Hiçbir veri toplanmaz. Eklenti yalnızca chatgpt.com, www.google.com (AI Mode) ve antigravity.google.com'da çalışır; ChatGPT için tarayıcınızdan doğrudan chatgpt.com ile konuşur, diğer ikisinde yalnızca sayfadaki konuşmayı okur. Ayrıntılar: [PRIVACY.md](PRIVACY.md) (İngilizce).
+Hiçbir veri toplanmaz. Eklenti yalnızca desteklenen sitelerde, siz istediğinizde çalışır ve tarayıcınızdan doğrudan o sitenin kendisiyle konuşur. 3.x sürümünden güncellemede yeni site izinleri onaylanana kadar Chrome eklentiyi devre dışı bırakır. Ayrıntılar: [PRIVACY.md](PRIVACY.md) (İngilizce).
 
 ## Geliştirme
 

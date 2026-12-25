@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sorting a list - Google Gemini</title>
+<style>.cdk-visually-hidden { position: absolute; opacity: 0 } #scroller { height: 260px; overflow-y: auto } .conversation-container { min-height: 400px }</style>
+<!-- Modeled on the markup of gemini.google.com: custom elements per turn, older turns loaded at the top. -->
+<div id="scroller">
+  <div class="conversation-container">
+    <user-query><div class="query-text"><span class="cdk-visually-hidden">You said</span><p class="query-text-line">How do I sort a list?</p></div></user-query>
+    <model-response><model-thoughts><message-content><div class="markdown">private thought</div></message-content></model-thoughts>
+      <message-content><div class="markdown"><p>Use <b>sorted</b>. Cost <span class="math-inline" data-math="O(n \log n)">x</span></p>
+        <code-block><div><span>Python</span><button>Copy</button></div><pre><code>sorted(items)</code></pre></code-block>
+        <div class="math-block" data-math="a+b">a+b</div></div></message-content></model-response>
+  </div>
+</div>
+<script>
+  // The older turn appears after the list is scrolled to the top.
+  const scroller = document.getElementById("scroller");
+  let loaded = false;
+  scroller.addEventListener("scroll", () => {
+    if (scroller.scrollTop > 0 || loaded) return;
+    loaded = true;
+    setTimeout(() => scroller.insertAdjacentHTML("afterbegin", '<div class="conversation-container"><user-query><div class="query-text"><p class="query-text-line">What is a list?</p></div></user-query><model-response><message-content><div class="markdown"><p>An ordered collection.</p></div></message-content></model-response></div>'), 100);
+  });
+  scroller.scrollTop = scroller.scrollHeight;
+</script>

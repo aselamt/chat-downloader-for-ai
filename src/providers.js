@@ -542,7 +542,8 @@
   // The adapter for a tab address, or null. On x.com only the Grok pages count.
   function forUrl(href) {
     const url = parse(href);
-    return (url && all.find(provider => provider.origins.includes(url.origin) && (!provider.matches || provider.matches(url)))) || null;
+    if (url?.protocol !== "https:") return null;
+    return all.find(provider => provider.origins.some(origin => new URL(origin).hostname === url.hostname) && (!provider.matches || provider.matches(url))) || null;
   }
   function chatId(href) {
     const url = parse(href);
