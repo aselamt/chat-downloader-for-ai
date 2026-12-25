@@ -8,6 +8,12 @@
   const list = value => Array.isArray(value) ? value : [];
   const isUrl = url => typeof url === "string" && /^https?:\/\//i.test(url);
 
+  // A code fence longer than any backtick run inside the content.
+  function fenced(content, lang = "") {
+    const ticks = "`".repeat(Math.max(3, ...(content.match(/`+/g) || []).map(run => run.length + 1)));
+    return `${ticks}${lang}\n${content.replace(/\n$/, "")}\n${ticks}`;
+  }
+
   // Accepts seconds, milliseconds, numeric strings and ISO text; returns seconds (or 0).
   function seconds(value) {
     if (value === null || value === undefined || value === "") return 0;
@@ -97,7 +103,7 @@
     try { return await response.json(); } catch { throw new Error(ctx.t("errFormatChanged")); }
   }
   const changed = ctx => new Error(ctx.t("errFormatChanged"));
-  const storage = (ctx, key) => { try { return ctx.env.localStorage?.getItem(key) || ""; } catch { return ""; } };
+  const storage = (ctx, key, area = "localStorage") => { try { return ctx.env[area]?.getItem(key) || ""; } catch { return ""; } };
   const cookie = (ctx, name) => String(ctx.env.cookie || "").match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))?.[1] || "";
 
   // Walks a paged list. next(state) returns { items, state } and a falsy state ends the walk.
@@ -131,12 +137,20 @@
     return `/api/organizations/${org}`;
   }
   // Artifacts arrive as tool calls; each call is shown with the content as it stands after it.
-  function claudeBlock(block, artifacts) {
+  // Newer chats write files instead: the files handed to the user (present_files) are shown the same way.
+  function claudeBlock(block, artifacts, written) {
     if (block.type === "text") return block.text || "";
-    if (block.type !== "tool_use" || block.name !== "artifacts") return "";
+    if (block.type !== "tool_use") return "";
     let input = block.input;
     if (typeof input === "string") { try { input = JSON.parse(input); } catch { return ""; } }
     if (!input) return "";
+    if (block.name === "create_file" && input.path) written.set(input.path, String(input.file_text ?? ""));
+    if (block.name === "str_replace" && written.has(input.path)) written.set(input.path, written.get(input.path).replace(String(input.old_str ?? ""), () => String(input.new_str ?? "")));
+    if (block.name === "present_files") return list(input.filepaths).map(path => {
+      const name = String(path).split("/").pop();
+      return written.get(path) ? `**${name}**\n\n${fenced(written.get(path), name.match(/\.(\w+)$/)?.[1] || "")}` : `📎 ${name}`;
+    }).join("\n\n");
+    if (block.name !== "artifacts") return "";
     const artifact = artifacts.get(input.id) || { content: "", title: "", language: "" };
     artifacts.set(input.id, artifact);
     if (typeof input.content === "string") artifact.content = input.content;
@@ -144,8 +158,7 @@
     artifact.title = input.title || artifact.title;
     artifact.language = input.language || artifact.language;
     if (!artifact.content) return "";
-    const ticks = "`".repeat(Math.max(3, ...(artifact.content.match(/`+/g) || []).map(run => run.length + 1)));
-    return `**${artifact.title || "Artifact"}**\n\n${ticks}${artifact.language}\n${artifact.content.replace(/\n$/, "")}\n${ticks}`;
+    return `**${artifact.title || "Artifact"}**\n\n${fenced(artifact.content, artifact.language)}`;
   }
   const claude = {
     key: "claude", name: "Claude", origins: ["https://claude.ai"],
@@ -164,7 +177,7 @@
     async load(ctx, id) {
       const data = await json(ctx, claude, `${claudeOrg(ctx)}/chat_conversations/${encodeURIComponent(id)}?tree=True&rendering_mode=messages&render_all_tools=true`);
       if (!Array.isArray(data.chat_messages)) throw changed(ctx);
-      const artifacts = new Map();
+      const artifacts = new Map(), written = new Map();
       const known = new Set(data.chat_messages.map(m => m.uuid));
       const turns = [...data.chat_messages].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(m => {
         const blocks = list(m.content);
@@ -173,7 +186,7 @@
         return {
           id: m.uuid, parent: known.has(m.parent_message_uuid) ? m.parent_message_uuid : null,
           role: m.sender === "human" ? "user" : "assistant", time: m.created_at, model: m.sender === "human" ? "" : data.model,
-          text: [...attachments, blocks.length ? blocks.map(b => claudeBlock(b, artifacts)).filter(Boolean).join("\n\n") : m.text || ""].filter(Boolean).join("\n\n"),
+          text: [...attachments, blocks.length ? blocks.map(b => claudeBlock(b, artifacts, written)).filter(Boolean).join("\n\n") : m.text || ""].filter(Boolean).join("\n\n"),
           thought: blocks.filter(b => b.type === "thinking").map(b => b.thinking || "").join("\n\n"),
           files: [...list(m.files), ...list(m.files_v2)].map(f => f.file_name).filter((name, i, all) => name && all.indexOf(name) === i),
           sources: blocks.flatMap(b => list(b.citations))
@@ -357,11 +370,13 @@
   };
 
   // ---- Qwen ----
+  // Without the web app's version number the API answers "Unauthorized"; it is part of the page's script addresses.
+  const qwenVersion = ctx => list(ctx.env.resources?.()).map(name => name.match(/\/qwen-chat-fe\/(\d+\.\d+\.\d+)\//)?.[1]).find(Boolean) || "1.0.0";
   async function qwenData(ctx, path) {
     let token = "";
     try { token = JSON.parse(storage(ctx, "qwen_access_token_state")).token || ""; } catch {}
     token ||= storage(ctx, "token").replace(/^"|"$/g, "");
-    const body = await json(ctx, qwen, path, { headers: { source: "web", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+    const body = await json(ctx, qwen, path, { headers: { source: "web", version: qwenVersion(ctx), ...(token ? { authorization: `Bearer ${token}` } : {}) } });
     if (body.success === false) {
       if (/unauthori|token|forbidden|login/i.test(body.data?.code || "")) throw new Error(ctx.t("errSignIn", ["Qwen"]));
       throw new Error(body.data?.details || body.data?.code || ctx.t("errFormatChanged"));
@@ -415,14 +430,21 @@
     if (data[0]?.error) throw new Error(data[0].error.json?.message || ctx.t("errFormatChanged"));
     return data.map(entry => entry?.result?.data?.json);
   }
-  function mistralTurn(m) {
+  // Documents Le Chat writes beside the chat ("canvas") are stored apart from the messages.
+  function mistralCanvas(canvas) {
+    const content = String(canvas.content || "");
+    const lang = String(canvas.type || "").match(/^text\/(?:x-)?([\w+-]+)/)?.[1] || "";
+    return `**${canvas.title || "Canvas"}**\n\n${lang === "markdown" ? content : fenced(content, lang)}`;
+  }
+  function mistralTurn(m, canvases) {
     const user = m.role === "user";
     const chunks = list(m.contentChunks);
     const reasoning = c => c._context?.type === "reasoning";
     const found = chunks.filter(c => c.type === "tool_call" && c.publicResult).flatMap(c => Object.values(c.publicResult))
       .filter(r => r?.url).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
     return { id: m.id, role: user ? "user" : "assistant", time: m.createdAt, model: user ? "" : m.model,
-      text: m.content || chunks.filter(c => c.type === "text" && !reasoning(c)).map(c => c.text || "").join("\n\n"),
+      text: [m.content || chunks.filter(c => c.type === "text" && !reasoning(c)).map(c => c.text || "").join("\n\n"),
+        ...canvases.filter(c => c.messageId === m.id && c.content).map(mistralCanvas)].filter(Boolean).join("\n\n"),
       thought: chunks.filter(c => c.type === "text" && reasoning(c)).map(c => c.text || "").join("\n\n"),
       sources: found, files: list(m.files).map(f => f.name || f.fileName) };
   }
@@ -440,27 +462,35 @@
     async load(ctx, id) {
       const [chat, messages] = await trpc(ctx, "chat.byId,message.all", [{ id }, { chatId: id }]);
       if (!Array.isArray(messages?.items)) throw changed(ctx);
+      let canvases = [];
+      try { canvases = list((await trpc(ctx, "canva.all", [{ chatId: id, latestContentOnly: true }]))[0]?.items); }
+      catch (error) { if (ctx.signal?.aborted) throw error; }
       const ordered = [...messages.items].sort((a, b) => seconds(a.createdAt) - seconds(b.createdAt) || (a.role === "user" ? -1 : 1));
       const known = new Set(ordered.map(m => m.id));
       // Regenerated answers share a parent; without parent IDs the list is one line of messages.
       const tree = ordered.some(m => known.has(m.parentId));
-      const turns = ordered.map(m => ({ ...mistralTurn(m), ...(tree ? { parent: known.has(m.parentId) ? m.parentId : null } : {}) }));
+      const turns = ordered.map(m => ({ ...mistralTurn(m, canvases), ...(tree ? { parent: known.has(m.parentId) ? m.parentId : null } : {}) }));
       return toConversation(mistral, { id, title: chat?.userTitle || chat?.generatedTitle || chat?.title, url: mistral.chatUrl(id),
-        created: chat?.createdAt, updated: chat?.updatedAt, turns, raw: { chat, messages: messages.items } });
+        created: chat?.createdAt, updated: chat?.updatedAt, turns, raw: { chat, messages: messages.items, ...(canvases.length ? { canvases } : {}) } });
     }
   };
 
   // ---- Perplexity ----
   const PPLX = { "x-app-apiclient": "default", "x-app-apiversion": "2.18" };
   // Library query of the web app (a persisted GraphQL query), used when the REST list is gone.
-  const PPLX_LIBRARY = ["LibraryItemsRelayQuery", "a512bc8ad7e959deaf77757afe6b7d129bd979fd852622ab4ebf84f68775b771"];
-  const PPLX_LIBRARY_NEXT = ["LibraryRecentItemsPaginationQuery", "29489d961917b099abbdbacb5db150c13bca89330bd8a7baf336c5bc2e6b80ca"];
+  const PPLX_LIBRARY = ["LibraryItemsRelayQuery", "8494b32ea4c813b353e674c2781c82bda9f6b6473df887e1170f42da3f6ae9e0"];
+  const PPLX_LIBRARY_NEXT = ["LibraryRecentItemsPaginationQuery", "7c317ae1b4fda72a9b8ec5bbcc4b8e5c11d868ee2ff3799427deaea1729d5507"];
+  // The signed-in account is named in a header. Without it the list comes back empty rather than as an error.
+  const pplxAccount = ctx => [storage(ctx, "pplx-active-account", "sessionStorage"), storage(ctx, "pplx-last-active-account"), cookie(ctx, "__Host-pplx-last-active-account")]
+    .map(value => value.match(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/i)?.[0]).find(Boolean) || "";
+  const pplxHeaders = ctx => { const account = pplxAccount(ctx); return { ...PPLX, ...(account ? { "x-pplx-account": account } : {}) }; };
   async function perplexityList(ctx) {
     return paged(ctx, async state => {
       const offset = state || 0;
       const data = await json(ctx, perplexity, "/rest/thread/list_ask_threads?version=2.18&source=default",
-        { method: "POST", headers: PPLX, body: { limit: 20, offset, ascending: false, search_term: "" } });
+        { method: "POST", headers: pplxHeaders(ctx), body: { limit: 20, offset, ascending: false, search_term: "" } });
       if (!Array.isArray(data)) throw changed(ctx);
+      if (!data.length && !offset && !pplxAccount(ctx)) throw new Error(ctx.t("errSignIn", ["Perplexity"]));
       return { items: data.map(t => item(t.slug || t.uuid, t.title || t.query_str, t.last_query_datetime)), state: data.length === 20 ? offset + 20 : null };
     });
   }
@@ -469,7 +499,7 @@
       itemTypes: ["THREAD"], searchTerm: null, sortOrder: "NEWEST", sources: null, statuses: null, threadTypes: null, viewerState: null };
     return paged(ctx, async cursor => {
       const [operationName, sha256Hash] = cursor ? PPLX_LIBRARY_NEXT : PPLX_LIBRARY;
-      const data = await json(ctx, perplexity, "/rest/perplexity_ask/graphql", { method: "POST", headers: PPLX, body: { operationName,
+      const data = await json(ctx, perplexity, "/api/graphql", { method: "POST", headers: pplxHeaders(ctx), body: { operationName,
         variables: cursor ? { count: 25, cursor, ...filter } : { includePins: true, ...filter }, extensions: { persistedQuery: { version: 1, sha256Hash } } } });
       const viewer = data.data?.viewer;
       const recent = viewer?.recentGroup?.items;
@@ -505,8 +535,9 @@
   }
   const perplexity = {
     key: "perplexity", name: "Perplexity", origins: ["https://www.perplexity.ai"],
-    chatId: url => { const slug = url.pathname.match(/^\/search\/([^/]+)/)?.[1]; return slug && slug !== "new" ? slug : null; },
-    chatUrl: id => `https://www.perplexity.ai/search/${id}`,
+    chatId: url => { const slug = url.pathname.match(/^\/(?:search|session)\/([^/]+)/)?.[1]; return slug && slug !== "new" ? slug : null; },
+    // Chats have /session/<uuid> addresses; older readable slugs stay under /search/.
+    chatUrl: id => `https://www.perplexity.ai/${/^[a-f0-9-]{36}$/i.test(id) ? "session" : "search"}/${id}`,
     async list(ctx) {
       try { return await perplexityList(ctx); }
       catch (error) {
@@ -521,7 +552,7 @@
         const query = new URLSearchParams({ with_parent_info: "true", with_schematized_response: "true", version: "2.18", source: "default",
           limit: "50", offset: String(offset), from_first: String(page === 0) });
         for (const use of ["answer_modes", "search_result_widgets", "preserve_latex"]) query.append("supported_block_use_cases", use);
-        const data = await json(ctx, perplexity, `/rest/thread/${encodeURIComponent(id)}?${query}`, { headers: PPLX });
+        const data = await json(ctx, perplexity, `/rest/thread/${encodeURIComponent(id)}?${query}`, { headers: pplxHeaders(ctx) });
         if (!Array.isArray(data.entries)) throw changed(ctx);
         entries.push(...data.entries);
         metadata = { ...data.thread_metadata, ...metadata };
@@ -530,7 +561,9 @@
       }
       const turns = entries.flatMap(perplexityTurns);
       if (!turns.length) throw changed(ctx);
-      return toConversation(perplexity, { id, title: metadata.title || entries[0]?.thread_title || turns[0].text.slice(0, 80), url: perplexity.chatUrl(id),
+      // Perplexity names a chat after the whole first question, which can be thousands of characters: the list cuts it at 200.
+      const title = String(metadata.title || entries[0]?.thread_title || turns[0].text.slice(0, 80)).replace(/\s+/g, " ").trim().slice(0, 200);
+      return toConversation(perplexity, { id, title, url: perplexity.chatUrl(id),
         created: metadata.created_at, turns, raw: { thread_metadata: metadata, entries } });
     }
   };
@@ -552,8 +585,11 @@
   // What the adapters may read from the page: its own storage and cookies.
   const pageEnv = () => ({
     localStorage: globalThis.localStorage,
+    sessionStorage: globalThis.sessionStorage,
     cookie: globalThis.document?.cookie,
-    resources: () => (globalThis.performance?.getEntriesByType?.("resource") || []).map(entry => entry.name)
+    // Addresses the page has asked for, and its scripts (the request list is limited in size and can be cleared).
+    resources: () => [...(globalThis.performance?.getEntriesByType?.("resource") || []).map(entry => entry.name),
+      ...Array.from(globalThis.document?.scripts || [], script => script.src).filter(Boolean)]
   });
 
   const api = { all, byKey, forUrl, chatId, pageEnv, toConversation, citations, seconds };

@@ -65,7 +65,8 @@
 
   function hidden(element) {
     const style = element.ownerDocument.defaultView.getComputedStyle(element);
-    return style.display === "none" || style.visibility === "hidden";
+    // Text for screen readers only ("[Highlight start]") sits in a clipped 1px box.
+    return style.display === "none" || style.visibility === "hidden" || (style.position === "absolute" && /^rect\([01]px(?:,? [01]px){3}\)$/.test(style.clip));
   }
 
   // Google wraps outgoing links in /url?q=…; the real target is kept.
@@ -193,13 +194,16 @@
   const outermost = (elements, selector) => elements.filter(element => !element.parentElement?.closest(selector));
 
   // ---- Google AI Mode ----
+  // Sources are often linked through google.com/goto?url=<encrypted>, which only Google can resolve: the link is kept
+  // as it is. One source is linked several times (site name, page title): the longest title wins.
   function aiModeSources(turn) {
-    return unique([...turn.querySelectorAll("a[href]")].map(a => {
+    const found = [...turn.querySelectorAll("a[href]")].map(a => {
       const url = linkTarget(a.href);
-      if (!url || /^https?:\/\/(www\.)?google\.com\//.test(url)) return null;
-      const title = (a.getAttribute("aria-label") || a.textContent || "").replace(/\s+/g, " ").trim();
-      return { url, title: title || new URL(url).hostname };
-    }).filter(Boolean));
+      if (!url || /^https?:\/\/(www\.)?google\.com\/(?!goto\?)/.test(url)) return null;
+      const title = (a.getAttribute("aria-label") || a.textContent || "").replace(/[\s\u2060]+/g, " ").trim();
+      return { url, title };
+    }).filter(Boolean).sort((a, b) => a.title.length - b.title.length);
+    return unique(found).map(item => ({ url: item.url, title: item.title || new URL(item.url).hostname }));
   }
 
   // The question as typed; the screen-reader heading ("You said: …") is the fallback.
@@ -231,7 +235,10 @@
         const markdown = toMarkdown(body);
         return title ? markdown.replace(`### ${title}`, "").replace(`## ${title}`, "").trim() : markdown;
       }).filter(Boolean).join("\n\n");
-      let question = aiModeQuestion(turn, answer);
+      // A follow-up's question is printed above its turn, outside it: look in the block that holds only this turn.
+      let box = turn;
+      while (root !== doc.body && box.parentElement && box.parentElement !== root && box.parentElement.querySelectorAll('[data-scope-id="turn"]').length === 1) box = box.parentElement;
+      let question = aiModeQuestion(box, answer);
       if (!question && index === 0) question = new URL(href).searchParams.get("q") || "";
       if (question) messages.push({ id: `t${index + 1}-q`, role: "user", text: question });
       if (text) {

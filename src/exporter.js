@@ -394,7 +394,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         offerFile(await zipWithProgress(entries), `${base}.zip`, result.text.md);
         const failed = result.report.attachments.filter(item => item.status === "failed").length;
         const ok = result.report.attachments.filter(item => item.status === "downloaded").length;
-        finish(t("statusDone", [String(ok), String(failed), String(result.report.unresolved_asset_pointers.length)]), exported);
+        // Without attachments there is no report to compare with.
+        finish(result.needsReport ? t("statusDone", [String(ok), String(failed), String(result.report.unresolved_asset_pointers.length)]) : t("statusDoneFile"), exported);
         return;
       }
 

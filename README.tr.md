@@ -20,7 +20,7 @@ Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity, zaten açık olan oturumunu
 | X üzerinde Grok | `x.com/i/grok?conversation=…` |
 | Qwen | `chat.qwen.ai/c/…` |
 | Mistral (Le Chat) | `chat.mistral.ai/chat/…` veya `/work/…` |
-| Perplexity | `www.perplexity.ai/search/…` |
+| Perplexity | `www.perplexity.ai/session/…` veya `/search/…` |
 
 Bu API'lerin hiçbiri belgelenmiş değildir. Uyarlamalar açık kaynak dışa aktarma araçlarının kullandığı istek ve yanıt yapılarına göre yazıldı ve **canlı sitelerde denenmedi**; site farklı davranırsa hata iletisi alırsınız veya içerik eksik kalabilir. Dosyayı sohbetle karşılaştırın.
 

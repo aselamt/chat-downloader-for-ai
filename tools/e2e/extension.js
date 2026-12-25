@@ -250,7 +250,8 @@ async function waitFor(fn, label, timeout = 15000) {
       const s = await lastState("incremental");
       assert.ok(s.state === "done" && /3/.test(s.message), s.message);
       await sleep(800);
-      assert.ok(!fs.readdirSync(downloads).some(f => fs.statSync(path.join(downloads, f)).mtimeMs >= before), "nothing should download when nothing changed");
+      // Only export files count: Chrome on macOS can leave a partial file of its own in the folder.
+      assert.ok(!fs.readdirSync(downloads).some(f => /\.(zip|md|html|txt|json|csv|docx)$/.test(f) && fs.statSync(path.join(downloads, f)).mtimeMs >= before), "nothing should download when nothing changed");
       await panel.evaluate(`form.elements.gallery.checked = false; form.elements.incremental.checked = false; form.dispatchEvent(new Event("change", { bubbles: true }))`);
     });
 
@@ -381,10 +382,12 @@ async function waitFor(fn, label, timeout = 15000) {
       assert.strictEqual(await panel.evaluate("document.querySelector('#download').disabled"), false);
       assert.strictEqual(await panel.evaluate("document.querySelector('#attachment-fieldset').hidden && !document.querySelector('#site-note').hidden"), true);
       const md = await downloadMarkdown("ai mode", "reverse");
-      for (const piece of ["# How do I reverse a list?", "## You", "## AI Mode", "Use **slicing** or `reversed()`.", "### Example", "```python\nitems = [1, 2, 3]\nprint(items[::-1])\n```",
-        "| Way | Copies |\n| --- | --- |\n| slicing | yes |", "- first\n  - nested\n- [Python docs](https://docs.python.org/3/)", "Math: $O(n)$", "And in place?", "Call `items.reverse()`."])
+      assert.match(md, /^## (You|Sen)$/m); // macOS ignores --lang, so the language of the file varies
+      for (const piece of ["# How do I reverse a list?", "## AI Mode", "Use **slicing** or `reversed()`.", "### Example", "```python\nitems = [1, 2, 3]\nprint(items[::-1])\n```",
+        "| Way | Copies |\n| --- | --- |\n| slicing | yes |", "- first\n  - nested\n- [Python docs](https://docs.python.org/3/)", "Math: $O(n)$", "And in place?", "Call `items.reverse()`.",
+        "[Docs site: list methods](https://www.google.com/goto?url=CAESexample)"])
         assert.ok(md.includes(piece), `${piece} missing:\n${md}`);
-      for (const piece of ["Source chip", "hidden text", "may include mistakes", "reply for", "You said", "Copy", "22:15", "ChatGPT"]) assert.ok(!md.includes(piece), `${piece} leaked:\n${md}`);
+      for (const piece of ["Source chip", "hidden text", "may include mistakes", "reply for", "You said", "Copy", "22:15", "ChatGPT", "Highlight start"]) assert.ok(!md.includes(piece), `${piece} leaked:\n${md}`);
     });
     await shot("panel-aimode");
 
@@ -462,7 +465,8 @@ async function waitFor(fn, label, timeout = 15000) {
         await setFormats(["md"]);
         const file = await download(`${name} md`, f => f === `${tag} ${title}.md`);
         const md = fs.readFileSync(path.join(downloads, file), "utf8");
-        for (const piece of [`# ${title}`, "## Contents", question, "Mock answer with **bold** text.", "```js\nconst x = 1;\n```"]) assert.ok(md.includes(piece), `${piece} missing:\n${md}`);
+        assert.match(md, /^## (Contents|İçindekiler)$/m);
+        for (const piece of [`# ${title}`, question, "Mock answer with **bold** text.", "```js\nconst x = 1;\n```"]) assert.ok(md.includes(piece), `${piece} missing:\n${md}`);
         await setFormats(["csv"]);
         const csv = fs.readFileSync(path.join(downloads, await download(`${name} csv`, f => f.endsWith(".csv") && f.includes(title))), "utf8");
         assert.ok(csv.includes('"index"') && csv.includes(question), csv);

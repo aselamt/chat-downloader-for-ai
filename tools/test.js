@@ -358,7 +358,7 @@ print("ok")`, file]).toString();
     };
     const storage = env.storage || {};
     return { calls, ctx: { t, lang: "en", provider, status() {}, client: core.createClient({ fetchImpl, origin: provider.origins[0], sleep: async () => {} }),
-      env: { localStorage: { getItem: k => storage[k] ?? null }, cookie: env.cookie || "", resources: () => env.resources || [] } } };
+      env: { localStorage: { getItem: k => storage[k] ?? null }, sessionStorage: { getItem: k => env.session?.[k] ?? null }, cookie: env.cookie || "", resources: () => env.resources || [] } } };
   };
   const exportSite = async (ctx, id, opts = {}) => core.exportConversation({ id, ctx, opts: { formats: ["md", "html", "txt", "json", "csv", "docx"], steps: true, ...opts } });
 
@@ -374,6 +374,8 @@ print("ok")`, file]).toString();
       ["https://chat.mistral.ai/work", "mistral", null],
       ["https://chat.mistral.ai/work/55555555-5555-5555-5555-555555555555", "mistral", "55555555-5555-5555-5555-555555555555"],
       ["https://www.perplexity.ai/search/what-is-zip-abc123", "perplexity", "what-is-zip-abc123"],
+      ["https://www.perplexity.ai/session/66666666-6666-6666-6666-666666666666", "perplexity", "66666666-6666-6666-6666-666666666666"],
+      ["https://www.perplexity.ai/session/new", "perplexity", null],
       ["https://www.perplexity.ai/", "perplexity", null]
     ];
     for (const [url, key, id] of cases) {
@@ -396,13 +398,19 @@ print("ok")`, file]).toString();
         { uuid: "m1", sender: "human", index: 0, content: [{ type: "text", text: "Write code" }], attachments: [{ file_name: "a.txt", extracted_content: "attached words" }] },
         { uuid: "old", sender: "assistant", index: 1, parent_message_uuid: "m1", content: [{ type: "text", text: "discarded answer" }] },
         { uuid: "m2", sender: "assistant", index: 2, parent_message_uuid: "m1", content: [{ type: "thinking", thinking: "let me think" }, { type: "text", text: "Here:" },
-          { type: "tool_use", name: "artifacts", input: { id: "x", title: "Script", language: "python", content: "print(1)" } }] }
+          { type: "tool_use", name: "artifacts", input: { id: "x", title: "Script", language: "python", content: "print(1)" } },
+          { type: "tool_use", name: "create_file", input: { path: "/out/notes.md", file_text: "draft words" } },
+          { type: "tool_use", name: "create_file", input: { path: "/tmp/scratch.sh", file_text: "not handed over" } },
+          { type: "tool_use", name: "str_replace", input: { path: "/out/notes.md", old_str: "draft", new_str: "final" } },
+          { type: "tool_use", name: "present_files", input: { filepaths: ["/out/notes.md", "/out/report.docx"] } }] }
       ] };
     }, { cookie: "a=1; lastActiveOrg=org-1" });
     assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["c1", "c0"]);
     const r = await exportSite(ctx, "abc");
     for (const piece of ["# Claude chat", "attached words", "Here:", "**Script**", "```python", "print(1)", "let me think", "## Claude"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
     assert.ok(!r.text.md.includes("discarded answer"));
+    for (const piece of ["**notes.md**", "```md\nfinal words\n```", "📎 report.docx"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
+    assert.ok(!r.text.md.includes("not handed over") && !r.text.md.includes("draft words"), r.text.md);
     assert.strictEqual(r.doc.url, "https://claude.ai/chat/abc");
   });
 
@@ -468,14 +476,15 @@ print("ok")`, file]).toString();
     assert.strictEqual(r.doc.tag, "grok-x");
   });
 
-  await test("Qwen: message tree, reasoning; sign-in error", async () => {
-    const { ctx } = siteCtx("qwen", url => {
+  await test("Qwen: message tree, reasoning; app version header; sign-in error", async () => {
+    const { ctx, calls } = siteCtx("qwen", url => {
       if (url.pathname === "/api/v2/chats/") return { success: true, data: url.searchParams.get("page") === "1" ? [{ id: "q1", title: "Q", updated_at: 1760000000 }] : [] };
       return { success: true, data: { title: "Qwen chat", chat: { history: { currentId: "b", messages: {
         a: { role: "user", content: "Ask", timestamp: 1 },
         b: { role: "assistant", parentId: "a", timestamp: 2, content_list: [{ phase: "think", content: "pondering" }, { phase: "answer", content: "Reply" }] } } } } } };
-    }, { storage: { token: "tk" } });
+    }, { storage: { token: "tk" }, resources: ["https://assets.alicdn.com/g/qwenweb/qwen-chat-fe/1.2.3/js/main.js"] });
     assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["q1"]);
+    assert.strictEqual(calls[0].init.headers.version, "1.2.3");
     const r = await exportSite(ctx, "q1");
     assert.ok(r.text.md.includes("Reply") && r.text.md.includes("pondering") && r.text.md.includes("Ask"), r.text.md);
     await assert.rejects(core.listConversations(siteCtx("qwen", () => [401, {}]).ctx), /No Qwen session/);
@@ -486,6 +495,8 @@ print("ok")`, file]).toString();
     const { ctx } = siteCtx("mistral", url => {
       if (url.pathname === "/api/trpc/chat.last") return wrap(JSON.parse(url.searchParams.get("input"))[0].json.cursor
         ? { items: [] } : { items: [{ id: "m1", generatedTitle: "M", updatedAt: "2026-01-01T00:00:00Z" }], nextCursor: "c" });
+      if (url.pathname === "/api/trpc/canva.all") return wrap({ items: [{ messageId: "a", type: "text/markdown", title: "Plan", content: "# Canvas body" },
+        { messageId: "a", type: "text/x-python", title: "Code", content: "print(2)" }] });
       return wrap({ title: "Mistral chat" }, { items: [
         { id: "a", role: "assistant", createdAt: "2026-01-01T00:00:02Z", contentChunks: [{ type: "text", text: "Bonjour" }] },
         { id: "u", role: "user", createdAt: "2026-01-01T00:00:01Z", content: "Salut", files: [{ name: "f.pdf" }] }] });
@@ -493,21 +504,28 @@ print("ok")`, file]).toString();
     assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.title), ["M"]);
     const r = await exportSite(ctx, "m1");
     assert.ok(r.text.md.indexOf("Salut") < r.text.md.indexOf("Bonjour") && r.text.md.includes("📎 f.pdf") && r.text.md.includes("## Le Chat"), r.text.md);
+    for (const piece of ["**Plan**", "# Canvas body", "**Code**", "```python\nprint(2)\n```"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
   });
 
-  await test("Perplexity: thread list, paged entries, citations; library fallback", async () => {
+  await test("Perplexity: account header; thread list, paged entries, citations; library fallback", async () => {
     const entry = (n, answer) => ({ uuid: `e${n}`, query_str: `Question ${n}`, blocks: [
       { intended_usage: "ask_text", markdown_block: { answer } }, { web_result_block: { web_results: [{ url: "https://ex.com/p", name: "P" }] } }] });
-    const { ctx } = siteCtx("perplexity", (url, init) => {
+    const account = "12345678-1234-1234-1234-123456789abc";
+    const { ctx, calls } = siteCtx("perplexity", (url, init) => {
       if (url.pathname === "/rest/thread/list_ask_threads") return [{ slug: "what-is-zip-abc123", title: "Zip", last_query_datetime: "2026-01-01T00:00:00" }];
       if (url.pathname === "/rest/thread/what-is-zip-abc123") return url.searchParams.get("offset") === "0"
         ? { thread_metadata: { title: "Zip thread" }, entries: [entry(1, "It is an archive [1].")], has_next_page: true, next_cursor: 50 }
         : { entries: [entry(2, "Second")], has_next_page: false };
-    });
+    }, { session: { "pplx-active-account": account } });
     assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["what-is-zip-abc123"]);
     const r = await exportSite(ctx, "what-is-zip-abc123");
     for (const piece of ["# Zip thread", "Question 1", "It is an archive [^1].", "[^1]: [P](https://ex.com/p)", "Question 2", "Second"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
-    const fallback = siteCtx("perplexity", url => url.pathname === "/rest/perplexity_ask/graphql"
+    assert.ok(calls.length && calls.every(c => c.init.headers["x-pplx-account"] === account), "every request names the account");
+    const long = siteCtx("perplexity", () => ({ thread_metadata: { title: `Line one\n${"long ".repeat(100)}` }, entries: [entry(1, "A")], has_next_page: false }));
+    assert.strictEqual((await core.loadConversation(long.ctx, "abc")).title, `Line one ${"long ".repeat(100)}`.slice(0, 200));
+    // Signed out, the list is empty without an error: that must not pass for "no chats".
+    await assert.rejects(core.listConversations(siteCtx("perplexity", url => url.pathname === "/rest/thread/list_ask_threads" ? [] : [401, {}]).ctx), /Perplexity/);
+    const fallback = siteCtx("perplexity", url => url.pathname === "/api/graphql"
       ? { data: { viewer: { recentGroup: { items: { edges: [{ node: { title: "From library", object: { slug: "s-1", updatedAt: "2026-01-02T00:00:00Z" } } }] } } } } } : [500, {}]);
     assert.deepStrictEqual((await core.listConversations(fallback.ctx)).map(c => c.title), ["From library"]);
   });

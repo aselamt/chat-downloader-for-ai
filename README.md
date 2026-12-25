@@ -57,7 +57,7 @@ Claude, DeepSeek, Grok, Qwen, Mistral and Perplexity are read through each site'
 | Grok on X | `x.com/i/grok?conversation=…` |
 | Qwen | `chat.qwen.ai/c/…` |
 | Mistral (Le Chat) | `chat.mistral.ai/chat/…` or `/work/…` |
-| Perplexity | `www.perplexity.ai/search/…` |
+| Perplexity | `www.perplexity.ai/session/…` or `/search/…` |
 
 None of these APIs is documented. The adapters follow the request and response shapes used by open-source exporters and **have not been tried against the live sites**; if a site differs you get an error message, or content may be missing. Compare the file with the chat.
 
