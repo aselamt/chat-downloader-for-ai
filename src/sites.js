@@ -1,25 +1,30 @@
-// Transcript capture for sites without a conversation API: Google AI Mode and Antigravity on the web.
+// Transcript capture for sites without a usable conversation API: Google AI Mode, Antigravity on the web and Gemini.
 // The visible conversation is read from the page and turned into the same "mapping" shape as a ChatGPT chat,
 // so every output format works unchanged. Antigravity renders inside a cross-origin frame, so this file is
 // injected into all frames; only the frame that holds the conversation answers.
-// Both sites can change their markup without notice: the selectors below prefer data-* attributes over class names.
+// These sites can change their markup without notice: the selectors below prefer data-* attributes over class names.
 (() => {
   const ns = globalThis.__csi ||= {};
 
   const SOURCES = {
     aimode: { name: "AI Mode", assistant: "AI Mode", tag: "google-ai-mode" },
-    antigravity: { name: "Antigravity", assistant: "Antigravity", tag: "antigravity" }
+    antigravity: { name: "Antigravity", assistant: "Antigravity", tag: "antigravity" },
+    gemini: { name: "Gemini", assistant: "Gemini", tag: "gemini" }
   };
 
-  // "aimode" | "antigravity" | null for a tab URL.
+  // "aimode" | "antigravity" | "gemini" | null for a tab URL.
   function kindOf(href) {
     let url;
     try { url = new URL(href); } catch { return null; }
     if (url.protocol !== "https:") return null;
     if (url.hostname === "antigravity.google.com") return "antigravity";
+    if (url.hostname === "gemini.google.com") return geminiId(url.pathname) ? "gemini" : null;
     if (url.hostname === "www.google.com" && url.pathname === "/search" && (url.searchParams.get("udm") === "50" || url.searchParams.has("mtid"))) return "aimode";
     return null;
   }
+
+  // /app/<id>, /gem/<gem>/<id>, optionally behind /u/<account>.
+  const geminiId = path => path.match(/^(?:\/u\/\d+)?\/(?:app|gem\/[\w-]+)\/([\w-]{8,80})\/?$/)?.[1] || "";
 
   // 16 hex characters; only used to give a conversation a stable ID.
   function hashId(text) {
@@ -135,6 +140,8 @@
       if (node.nodeType !== 1) return "";
       const element = node;
       const tag = element.tagName.toLowerCase();
+      const math = element.getAttribute("data-math"); // Gemini keeps the TeX source on the rendered formula
+      if (math) return element.classList.contains("math-block") ? block(keep(`\\[${math}\\]`)) : keep(`\\(${math}\\)`);
       if (element.classList.contains("katex-display") || element.classList.contains("katex") || tag === "math") {
         const tex = element.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
         if (tex) return element.classList.contains("katex-display") || element.getAttribute("display") === "block" ? block(keep(`\\[${tex}\\]`)) : keep(`\\(${tex}\\)`);
@@ -172,7 +179,7 @@
           return url ? `![${alt}](${markdownUrl(url)})` : alt ? `*[${alt}]*` : "";
         }
       }
-      const code = tag === "div" && wrappedCode(element);
+      const code = (tag === "div" || tag === "code-block") && wrappedCode(element);
       if (code) return pre(code.pre, code.label);
       const display = element.ownerDocument.defaultView.getComputedStyle(element).display;
       const inline = display.startsWith("inline") || display === "contents" || display === "ruby";
@@ -346,12 +353,64 @@
     return toConversation("antigravity", { id, title, messages, url: /^[a-f0-9-]{36}$/i.test(id) ? `https://antigravity.google.com/c/${id}` : "https://antigravity.google.com/" });
   }
 
+  // ---- Gemini ----
+  const GEMINI_TURN = "div.conversation-container";
+
+  // Older turns are fetched when the top is reached, so scroll there until their number stops growing.
+  async function geminiHistory(doc, { pause = 700, maxLoads = 80 } = {}) {
+    const first = doc.querySelector(GEMINI_TURN);
+    if (!first) return true;
+    let scroller = first.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 4 && /auto|scroll/.test(doc.defaultView.getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    if (!scroller) return true;
+    const original = scroller.scrollHeight - scroller.scrollTop;
+    let complete = false, stable = 0;
+    for (let load = 0, count = -1; load < maxLoads && !complete && doc.visibilityState !== "hidden"; load++) {
+      if (scroller.scrollTop === 0) scroller.scrollTop = scroller.clientHeight;
+      scroller.scrollTop = 0;
+      await wait(pause);
+      const found = doc.querySelectorAll(GEMINI_TURN).length;
+      stable = found === count ? stable + 1 : 0;
+      count = found;
+      complete = stable >= 1;
+    }
+    scroller.scrollTop = scroller.scrollHeight - original;
+    return complete;
+  }
+
+  async function captureGemini(doc, href, options) {
+    if (!(await geminiHistory(doc, options))) return { incomplete: true };
+    const messages = [];
+    doc.querySelectorAll(GEMINI_TURN).forEach((turn, index) => {
+      const query = turn.querySelector("user-query .query-text") || turn.querySelector("user-query");
+      let question = "";
+      if (query) {
+        const copy = query.cloneNode(true);
+        copy.querySelectorAll(".cdk-visually-hidden, button").forEach(node => node.remove());
+        const lines = [...copy.querySelectorAll(".query-text-line")];
+        question = (lines.length ? lines.map(line => line.textContent.trim()).join("\n") : copy.textContent).trim();
+      }
+      const body = [...turn.querySelectorAll("model-response message-content .markdown")].find(element => !element.closest("model-thoughts"));
+      const text = body ? toMarkdown(body) : "";
+      if (question) messages.push({ id: `t${index + 1}-q`, role: "user", text: question });
+      if (text) messages.push({ id: `t${index + 1}-a`, role: "assistant", text });
+    });
+    if (!messages.length) return null;
+    const first = messages.find(message => message.role === "user")?.text || messages[0].text;
+    const page = doc.title.replace(/\s*[-–—|]?\s*(Google )?Gemini\s*$/i, "").trim();
+    const selected = doc.querySelector('[data-test-id="conversation"].selected .conversation-title, [data-test-id="conversation-title"]')?.textContent.trim();
+    const title = selected || page || first.replace(/\s+/g, " ").slice(0, 80);
+    const id = geminiId(new URL(href).pathname) || hashId(first);
+    return toConversation("gemini", { id, title, messages, url: href.split(/[?#]/)[0] });
+  }
+
   // Runs in every frame of the tab. null: this frame has no conversation.
   async function capture(options) {
     try {
-      const found = location.hostname === "www.google.com"
-        ? captureAiMode(document, location.href)
-        : await captureAntigravity(document, location.href, options);
+      const host = location.hostname;
+      const found = host === "www.google.com" ? captureAiMode(document, location.href)
+        : host === "gemini.google.com" ? await captureGemini(document, location.href, options)
+          : await captureAntigravity(document, location.href, options);
       if (!found) return null;
       return found.incomplete ? { incomplete: true } : { conversation: found };
     } catch (error) {
@@ -371,7 +430,7 @@
     throw new Error(results.find(result => result.error)?.error || t("errNoTranscript"));
   }
 
-  const api = { kindOf, hashId, mergeWindow, toConversation, toMarkdown, captureAiMode, captureAntigravity, capture, fromTab };
+  const api = { kindOf, hashId, mergeWindow, toConversation, toMarkdown, captureAiMode, captureAntigravity, captureGemini, capture, fromTab };
   ns.sites = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

@@ -3,7 +3,7 @@
     "message": "Загрузчик чатов с ИИ"
   },
   "extDescription": {
-    "message": "Сохраняйте чаты ChatGPT, Google AI Mode и Antigravity в PDF, Word, Markdown, HTML или JSON. Данные остаются у вас."
+    "message": "Сохраняйте чаты ChatGPT, Claude, Gemini, Grok, DeepSeek и других в PDF, Word, Markdown и др. Данные остаются у вас."
   },
   "actionTitle": {
     "message": "Загрузчик чатов с ИИ"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com — сохранённый чат не открыт"
   },
   "tabOther": {
-    "message": "Эта страница не поддерживается (ChatGPT, Google AI Mode, Antigravity)"
+    "message": "Эта страница не поддерживается (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)"
   },
   "pickLoading": {
     "message": "Загрузка чатов…"
@@ -145,19 +145,19 @@
     "message": "Всё работает в вашем браузере; данные никому не передаются."
   },
   "footerDisclaimer": {
-    "message": "Не связано с OpenAI или Google. ChatGPT — товарный знак OpenAI; Google и Antigravity — товарные знаки Google."
+    "message": "Не связано с владельцами этих сайтов. Названия продуктов являются товарными знаками их правообладателей."
   },
   "errOpenChat": {
-    "message": "Сначала откройте беседу, которую хотите скачать (chatgpt.com, Google AI Mode или Antigravity)."
+    "message": "Сначала откройте на поддерживаемом сайте беседу, которую хотите скачать."
   },
   "errWrongSite": {
-    "message": "Откройте вкладку chatgpt.com, чтобы использовать этот вариант."
+    "message": "Чтобы использовать эту функцию, откройте вкладку ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral или Perplexity."
   },
   "errNoFormat": {
     "message": "Выберите хотя бы один формат."
   },
   "errNoChat": {
-    "message": "Откройте сохранённый чат; его адрес должен содержать /c/."
+    "message": "Сначала откройте сохранённый чат."
   },
   "errInternal": {
     "message": "Не удалось загрузить файлы расширения; обновите страницу и повторите попытку."
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.*: расшифровка беседы в том виде, как она показана на странице. В JSON-файле — текст, прочитанный со страницы, а не данные сервера.\n\nВложения не скачиваются, свёрнутые шаги рассуждений и инструментов не включаются. Если сайт изменится, часть содержимого может пропасть; сверьте с чатом.\n"
+  },
+  "errSignIn": {
+    "message": "Сеанс $P1$ не найден; войдите в аккаунт и перезагрузите страницу.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$ — сохранённый чат не открыт",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Чат Gemini"
+  },
+  "providerNote": {
+    "message": "Чаты $P1$ читаются в вашем сеансе через неофициальный интерфейс сайта. Вложенные файлы не скачиваются; включаются их названия и, если доступен, текст.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json: данные, полученные от $P1$, в общей структуре чата (исходный ответ — в поле «raw»).\nconversation.md / .html / .txt / .csv / .docx: читаемая версия выбранной ветки.\n\nРасширение использует неофициальный внутренний интерфейс сайта; если сайт изменится, часть содержимого может пропасть. Сверьте с чатом. Вложенные файлы не скачиваются.\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "Содержание"
+  },
+  "tocOption": {
+    "message": "Добавить оглавление"
+  },
+  "tocOptionHint": {
+    "message": "Перечисляет ваши вопросы в начале документа (Markdown, HTML, TXT, PDF, Word)."
+  },
+  "fileNameOption": {
+    "message": "Имя файла"
+  },
+  "fileNameOptionHint": {
+    "message": "Шаблон для одного чата: title, date, site и id в фигурных скобках. Пусто — название и ID."
   }
 }

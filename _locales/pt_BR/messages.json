@@ -3,7 +3,7 @@
     "message": "Baixador de conversas de IA"
   },
   "extDescription": {
-    "message": "Salve chats do ChatGPT, Google AI Mode e Antigravity em PDF, Word, Markdown, HTML ou JSON. Os dados ficam no dispositivo."
+    "message": "Salve chats do ChatGPT, Claude, Gemini, Grok, DeepSeek e outros em PDF, Word, Markdown etc. Seus dados ficam no aparelho."
   },
   "actionTitle": {
     "message": "Baixador de conversas de IA"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com — nenhuma conversa salva aberta"
   },
   "tabOther": {
-    "message": "Esta página não é compatível (ChatGPT, Google AI Mode, Antigravity)"
+    "message": "Esta página não é compatível (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)"
   },
   "pickLoading": {
     "message": "Carregando conversas…"
@@ -145,19 +145,19 @@
     "message": "Tudo roda no seu navegador; nenhum dado é enviado a terceiros."
   },
   "footerDisclaimer": {
-    "message": "Sem vínculo com a OpenAI ou o Google. ChatGPT é marca da OpenAI; Google e Antigravity são marcas do Google."
+    "message": "Sem vínculo com os donos desses sites. Os nomes de produtos são marcas de seus respectivos donos."
   },
   "errOpenChat": {
-    "message": "Abra primeiro a conversa que deseja baixar (chatgpt.com, Google AI Mode ou Antigravity)."
+    "message": "Primeiro abra, em um site compatível, a conversa que deseja baixar."
   },
   "errWrongSite": {
-    "message": "Abra uma aba do chatgpt.com para usar esta opção."
+    "message": "Abra uma aba do ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral ou Perplexity para usar esta opção."
   },
   "errNoFormat": {
     "message": "Selecione pelo menos um formato."
   },
   "errNoChat": {
-    "message": "Abra uma conversa salva; o endereço deve conter /c/."
+    "message": "Primeiro abra um chat salvo."
   },
   "errInternal": {
     "message": "Não foi possível carregar os arquivos da extensão; recarregue a página e tente de novo."
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.*: transcrição da conversa como aparece na página. O arquivo JSON contém o texto lido da página, não dados do servidor.\n\nAnexos não são baixados e etapas recolhidas de raciocínio e ferramentas ficam de fora. Se o site mudar, pode faltar conteúdo; compare com o chat.\n"
+  },
+  "errSignIn": {
+    "message": "Nenhuma sessão do $P1$ encontrada; entre na conta e recarregue a página.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$ — nenhum chat salvo aberto",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Chat do Gemini"
+  },
+  "providerNote": {
+    "message": "Os chats do $P1$ são lidos com a sua própria sessão pela interface não oficial do site. Os arquivos anexados não são baixados; os nomes e, quando disponível, o texto são incluídos.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json: os dados lidos do $P1$, em uma estrutura comum de chat (a resposta bruta fica em “raw”).\nconversation.md / .html / .txt / .csv / .docx: versão legível do ramo selecionado.\n\nEsta extensão usa a interface interna não oficial do site; se o site mudar, parte do conteúdo pode faltar. Compare com o chat. Os arquivos anexados não são baixados.\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "Sumário"
+  },
+  "tocOption": {
+    "message": "Adicionar um sumário"
+  },
+  "tocOptionHint": {
+    "message": "Lista suas perguntas no início do documento (Markdown, HTML, TXT, PDF, Word)."
+  },
+  "fileNameOption": {
+    "message": "Nome do arquivo"
+  },
+  "fileNameOptionHint": {
+    "message": "Padrão para um único chat: title, date, site e id entre chaves. Vazio: título e ID."
   }
 }

@@ -1,12 +1,12 @@
 // 简体中文
 module.exports = {
   extName: "AI 聊天下载器",
-  extDescription: "将 ChatGPT、Google AI 模式和 Antigravity 的对话保存为 PDF、Word、Markdown、HTML 或 JSON。数据不离开你的设备。",
+  extDescription: "将 ChatGPT、Claude、Gemini、Grok、DeepSeek 等对话保存为 PDF、Word、Markdown 等格式。数据不离开你的设备。",
   actionTitle: "AI 聊天下载器",
   commandDescription: "打开聊天下载器面板",
   tabChat: "已打开的聊天",
   tabSite: "chatgpt.com — 未打开已保存的聊天",
-  tabOther: "不支持此页面（仅支持 ChatGPT、Google AI 模式、Antigravity）",
+  tabOther: "不支持此页面（ChatGPT、Claude、Gemini、Grok、DeepSeek、Qwen、Mistral、Perplexity 等）",
   pickLoading: "正在加载聊天…",
   pickReload: "重新加载列表",
   pickCurrent: "当前",
@@ -44,11 +44,11 @@ module.exports = {
   bulkNote: "全部聊天导出时不含附件(开启图库时只包含图片)。根据聊天数量，可能需要几分钟。",
   downloadButton: "下载",
   footerLocal: "一切都在你的浏览器中运行，不会向任何第三方发送数据。",
-  footerDisclaimer: "与 OpenAI 和 Google 无关联。ChatGPT 是 OpenAI 的商标；Google 和 Antigravity 是 Google 的商标。",
-  errOpenChat: "请先打开要下载的对话（chatgpt.com、Google AI 模式或 Antigravity）。",
-  errWrongSite: "请打开 chatgpt.com 标签页以使用此选项。",
+  footerDisclaimer: "与这些网站的所有者无任何关联。产品名称是其各自所有者的商标。",
+  errOpenChat: "请先在受支持的网站上打开要下载的对话。",
+  errWrongSite: "要使用此功能，请打开 ChatGPT、Claude、Grok、DeepSeek、Qwen、Mistral 或 Perplexity 标签页。",
   errNoFormat: "请至少选择一种格式。",
-  errNoChat: "请打开已保存的聊天，其地址必须包含 /c/。",
+  errNoChat: "请先打开一个已保存的对话。",
   errInternal: "无法加载扩展文件，请刷新页面后重试。",
   errRunning: "此标签页中已有下载在进行。",
   errSession: "无法获取会话",
@@ -165,5 +165,17 @@ module.exports = {
   errTranscriptIncomplete: "未能加载全部较早的消息；请滚动到对话开头后重试。下载期间请保持该标签页在前台。",
   errStaleMessages: "当前对话已切换，消息列表已重新加载。请检查所选内容后再次下载。",
   statusReading: "正在从页面读取对话…… 较长的对话可能会自动滚动。",
-  readmeTranscript: "conversation.*：按页面显示内容生成的对话记录。JSON 文件是从页面读取的文本，并非服务器数据。\n\n不下载附件，折叠的推理和工具步骤不包含在内。网站改版后可能缺少部分内容，请与原对话核对。\n"
+  readmeTranscript: "conversation.*：按页面显示内容生成的对话记录。JSON 文件是从页面读取的文本，并非服务器数据。\n\n不下载附件，折叠的推理和工具步骤不包含在内。网站改版后可能缺少部分内容，请与原对话核对。\n",
+
+  // v4
+  errSignIn: "未找到 {1} 会话；请登录并刷新页面。",
+  tabProviderHome: "{1} — 未打开已保存的对话",
+  tabGemini: "Gemini 对话",
+  providerNote: "{1} 对话使用你自己的登录会话，通过网站的非官方接口读取。不下载附件；包含其文件名，以及可获得时的文本内容。",
+  readmeProvider: "conversation.json：从 {1} 读取的数据，采用通用对话结构（原始响应在“raw”中）。\nconversation.md / .html / .txt / .csv / .docx：所选分支的可读版本。\n\n本扩展使用网站的非官方内部接口；网站改版后部分内容可能缺失，请与原对话核对。不下载附件。\n",
+  renderContents: "目录",
+  tocOption: "添加目录",
+  tocOptionHint: "在文档开头列出你的提问（Markdown、HTML、TXT、PDF、Word）。",
+  fileNameOption: "文件名",
+  fileNameOptionHint: "单个对话的命名模式：用花括号括起的 title、date、site、id。留空则使用标题和 ID。"
 };

@@ -3,7 +3,7 @@
     "message": "Descargador de chats de IA"
   },
   "extDescription": {
-    "message": "Guarda chats de ChatGPT, Google AI Mode y Antigravity en PDF, Word, Markdown, HTML o JSON. Tus datos no salen del equipo."
+    "message": "Guarda chats de ChatGPT, Claude, Gemini, Grok, DeepSeek y más en PDF, Word, Markdown, etc. Tus datos no salen del equipo."
   },
   "actionTitle": {
     "message": "Descargador de chats de IA"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com — no hay ningún chat guardado abierto"
   },
   "tabOther": {
-    "message": "Esta página no es compatible (ChatGPT, Google AI Mode, Antigravity)"
+    "message": "Esta página no es compatible (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)"
   },
   "pickLoading": {
     "message": "Cargando chats…"
@@ -145,19 +145,19 @@
     "message": "Todo se ejecuta en tu navegador; no se envía ningún dato a terceros."
   },
   "footerDisclaimer": {
-    "message": "Sin relación con OpenAI ni Google. ChatGPT es una marca de OpenAI; Google y Antigravity son marcas de Google."
+    "message": "Sin relación con los propietarios de estos sitios. Los nombres de productos son marcas de sus propietarios."
   },
   "errOpenChat": {
-    "message": "Abre primero la conversación que quieres descargar (chatgpt.com, Google AI Mode o Antigravity)."
+    "message": "Abre primero en un sitio compatible la conversación que quieres descargar."
   },
   "errWrongSite": {
-    "message": "Abre una pestaña de chatgpt.com para usar esta opción."
+    "message": "Abre una pestaña de ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral o Perplexity para usar esta opción."
   },
   "errNoFormat": {
     "message": "Selecciona al menos un formato."
   },
   "errNoChat": {
-    "message": "Abre un chat guardado; su dirección debe contener /c/."
+    "message": "Abre primero un chat guardado."
   },
   "errInternal": {
     "message": "No se pudieron cargar los archivos de la extensión; recarga la página e inténtalo de nuevo."
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.*: Transcripción de la conversación tal como aparece en la página. El archivo JSON contiene el texto leído de la página, no datos del servidor.\n\nNo se descargan archivos adjuntos y se omiten los pasos de razonamiento y herramientas plegados. Si el sitio cambia, puede faltar contenido; compáralo con el chat.\n"
+  },
+  "errSignIn": {
+    "message": "No se encontró una sesión de $P1$; inicia sesión y recarga la página.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$: no hay ningún chat guardado abierto",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Chat de Gemini"
+  },
+  "providerNote": {
+    "message": "Los chats de $P1$ se leen con tu propia sesión a través de la interfaz no oficial del sitio. Los archivos adjuntos no se descargan; se incluyen sus nombres y, si está disponible, su texto.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json: Los datos leídos de $P1$ en una estructura de chat común (la respuesta original está en “raw”).\nconversation.md / .html / .txt / .csv / .docx: Versión legible de la rama seleccionada.\n\nEsta extensión usa la interfaz interna no oficial del sitio; si el sitio cambia, puede faltar contenido. Compáralo con el chat. Los archivos adjuntos no se descargan.\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "Índice"
+  },
+  "tocOption": {
+    "message": "Añadir un índice"
+  },
+  "tocOptionHint": {
+    "message": "Enumera tus preguntas al principio del documento (Markdown, HTML, TXT, PDF, Word)."
+  },
+  "fileNameOption": {
+    "message": "Nombre de archivo"
+  },
+  "fileNameOptionHint": {
+    "message": "Patrón para un solo chat: title, date, site e id entre llaves. Vacío: título e ID."
   }
 }

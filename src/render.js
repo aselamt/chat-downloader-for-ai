@@ -272,8 +272,18 @@
 
   const yaml = value => JSON.stringify(String(value ?? ""));
 
+  // Table of contents: one entry per user prompt. n is the message's position in doc.messages.
+  function promptList(doc) {
+    return doc.messages.flatMap((message, n) => {
+      if (message.role !== "user") return [];
+      const block = message.blocks.find(b => b.type === "text" || b.type === "code");
+      const line = String(block?.text || "").replace(FN_TOKEN, "").replace(/\s+/g, " ").trim();
+      return [{ n, text: (line.length > 90 ? `${line.slice(0, 89)}…` : line) || message.label }];
+    });
+  }
+
   // options.obsidian: adds YAML frontmatter. Math is always converted to $…$ / $$…$$.
-  function toMarkdown(doc, { t, exportedAt, obsidian = false }) {
+  function toMarkdown(doc, { t, exportedAt, obsidian = false, toc = false }) {
     const { dollarMath } = ns.markdown;
     const prose = text => dollarMath(text).replace(FN_TOKEN, "[^$1]");
     const out = [];
@@ -289,8 +299,12 @@
     const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`,
       exportedAt && `${t("renderExported")}: ${exportedAt}`].filter(Boolean);
     if (meta.length) out.push(`*${meta.join(" · ")}*`, "");
+    const prompts = toc ? promptList(doc) : [];
+    const anchors = new Set(prompts.map(p => p.n));
+    if (prompts.length) out.push(`## ${t("renderContents")}`, "", ...prompts.map((p, i) => `${i + 1}. [${escapeLabel(p.text)}](#msg-${p.n})`), "");
     const defined = new Set();
-    for (const message of doc.messages) {
+    for (const [n, message] of doc.messages.entries()) {
+      if (anchors.has(n)) out.push(`<a id="msg-${n}"></a>`, "");
       const extra = [message.time, message.model].filter(Boolean).join(" · ");
       out.push(`${message.role === "step" ? "###" : "##"} ${message.label}${extra ? ` — ${extra}` : ""}`, "");
       for (const block of message.blocks) {
@@ -319,26 +333,43 @@
 
   const plainFile = t => i => i.href ? `- ${i.href}` : `- ${i.label} (${t(i.skipped ? "renderSkipped" : "renderFailed")})`;
 
-  function toText(doc, { t }) {
-    const prose = text => ns.markdown.dollarMath(text).replace(FN_TOKEN, "[$1]");
+  function toText(doc, { t, toc = false }) {
     const out = [doc.title, "=".repeat(Math.min(doc.title.length, 72)), ""];
+    const prompts = toc ? promptList(doc) : [];
+    if (prompts.length) out.push(`${t("renderContents")}:`, ...prompts.map((p, i) => `${i + 1}. ${p.text}`), "");
     for (const message of doc.messages) {
       const extra = [message.time, message.model].filter(Boolean).join(" · ");
-      out.push(`[${message.label}${extra ? ` — ${extra}` : ""}]`);
-      for (const block of message.blocks) {
-        if (block.type === "text") out.push(prose(block.text));
-        else if (block.type === "code") out.push(block.text);
-        else if (block.type === "thought") out.push(prose(block.text).split("\n").map(line => `  | ${line}`).join("\n"));
-        else if (block.type === "canvas") out.push(`Canvas — ${block.name}:`, block.content);
-        else if (block.type === "image") out.push(`[${t("renderImage")}${block.src ? `: ${block.src}` : ""}]`);
-        else if (block.type === "footnotes") out.push(...block.items.map(note => `[${note.n}] ${note.title} <${note.url}>`));
-        else if (block.type === "sources") out.push(t("renderSources") + ":", ...block.items.map(s => `- ${s.title} <${s.url}>`));
-        else if (block.type === "files") out.push(t("renderAttachments") + ":", ...block.items.map(plainFile(t)));
-      }
-      out.push("");
+      out.push(`[${message.label}${extra ? ` — ${extra}` : ""}]`, ...textLines(message.blocks, t), "");
     }
     if (doc.leftover.length) out.push(t("renderLeftover") + ":", ...doc.leftover.map(plainFile(t)), "");
     return out.join("\n");
+  }
+
+  // One row per message. The BOM makes Excel read UTF-8; a leading ' stops cells from running as formulas.
+  function toCsv(doc, { t }) {
+    const cell = value => {
+      const text = String(value ?? "");
+      return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
+    };
+    const rows = [["index", "role", "speaker", "time", "model", "text"],
+      ...doc.messages.map((m, i) => [i + 1, m.role, m.label, m.time, m.model, textLines(m.blocks, t).join("\n")])];
+    return `\ufeff${rows.map(row => row.map(cell).join(",")).join("\r\n")}\r\n`;
+  }
+
+  function textLines(blocks, t) {
+    const prose = text => ns.markdown.dollarMath(text).replace(FN_TOKEN, "[$1]");
+    const out = [];
+    for (const block of blocks) {
+      if (block.type === "text") out.push(prose(block.text));
+      else if (block.type === "code") out.push(block.text);
+      else if (block.type === "thought") out.push(prose(block.text).split("\n").map(line => `  | ${line}`).join("\n"));
+      else if (block.type === "canvas") out.push(`Canvas — ${block.name}:`, block.content);
+      else if (block.type === "image") out.push(`[${t("renderImage")}${block.src ? `: ${block.src}` : ""}]`);
+      else if (block.type === "footnotes") out.push(...block.items.map(note => `[${note.n}] ${note.title} <${note.url}>`));
+      else if (block.type === "sources") out.push(t("renderSources") + ":", ...block.items.map(s => `- ${s.title} <${s.url}>`));
+      else if (block.type === "files") out.push(t("renderAttachments") + ":", ...block.items.map(plainFile(t)));
+    }
+    return out;
   }
 
   // ---- HTML ----
@@ -354,7 +385,7 @@
   const CSS = `:root{color-scheme:light dark;--bg:#fff;--side:#f9f9f9;--fg:#0d0d0d;--muted:#6b6b6b;--line:#e5e5e5;--hover:#ececec;--active:#ececec;--bubble:#f4f4f4;--code:#f9f9f9;--codehead:#ececec;--link:#2564c8;--chip:#f4f4f4}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--side:#000;--fg:#ececec;--muted:#9b9b9b;--line:#262626;--hover:#161616;--active:#212121;--bubble:#2a2a2a;--code:#0f0f0f;--codehead:#212121;--link:#6aa5ff;--chip:#1c1c1c}}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
-.app{display:flex;height:100vh}.sidebar{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.app{display:flex;height:100vh}.toc{margin:0 0 28px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;font-size:14px}.toc h2{margin:0 0 6px;font-size:15px}.toc ol{margin:0;padding-left:1.4em}.toc a{color:var(--link);text-decoration:none}.sidebar{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 .side-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;font-size:20px;font-weight:600;line-height:1.3}
 .search{padding:4px 10px 6px}.search input{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:14px;outline:none}.search input:focus{border-color:var(--muted)}
 .side-title{margin:14px 18px 6px;font-size:13px;color:var(--muted);line-height:1.4}
@@ -466,30 +497,37 @@ ${multi ? `<script src="${escapeHtml((layout.root || "") + "assets/chats.js")}">
     }).join("\n");
   }
 
+  function tocHtml(doc, ctx) {
+    const prompts = ctx.toc ? promptList(doc) : [];
+    return prompts.length ? `<nav class="toc"><h2>${escapeHtml(ctx.t("renderContents"))}</h2><ol>${prompts.map(p =>
+      `<li><a href="#${ctx.anchor}${p.n}">${escapeHtml(p.text)}</a></li>`).join("")}</ol></nav>` : "";
+  }
+
   function messagesHtml(doc, ctx) {
-    const body = doc.messages.map(message => {
+    const body = doc.messages.map((message, n) => {
+      const id = ctx.toc && message.role === "user" ? ` id="${ctx.anchor}${n}"` : "";
       const extra = [message.time, message.model].filter(Boolean).join(" · ");
       const meta = extra ? `<div class="msg-meta">${escapeHtml(extra)}</div>` : "";
-      if (message.role === "user") return `<article class="msg user"><div class="bubble prose">${blocksHtml(message.blocks, ctx)}</div>${meta}</article>`;
+      if (message.role === "user") return `<article class="msg user"${id}><div class="bubble prose">${blocksHtml(message.blocks, ctx)}</div>${meta}</article>`;
       if (message.role === "step") return `<details class="step"${ctx.print ? " open" : ""}><summary>${escapeHtml(message.label)}</summary><div class="prose">${blocksHtml(message.blocks, ctx)}</div></details>`;
       return `<article class="msg assistant"><div class="prose">${blocksHtml(message.blocks, ctx)}</div>${meta}</article>`;
     });
     if (doc.leftover.length) body.push(`<article class="msg assistant"><div class="prose"><h3>${escapeHtml(ctx.t("renderLeftover"))}</h3>${fileChips(doc.leftover, ctx.t, ctx)}</div></article>`);
-    return body.join("\n");
+    return tocHtml(doc, ctx) + body.join("\n");
   }
 
   // layout: { mode: "single" } | { mode: "multi", root: "../../", current: "chats/x/conversation.html" }
-  function toHtml(doc, { t, exportedAt, lang, layout = { mode: "single" } }) {
+  function toHtml(doc, { t, exportedAt, lang, layout = { mode: "single" }, toc = false }) {
     labels.copy = t("renderCopy"); labels.done = t("renderCopied");
     const meta = [doc.created, exportedAt && `${t("renderExported")}: ${exportedAt}`].filter(Boolean).join(" · ");
-    const ctx = { t, codeCard, img: hrefFor };
+    const ctx = { t, codeCard, img: hrefFor, toc, anchor: "msg-" };
     return pageShell({ t, lang, title: doc.title, layout, headerTitle: doc.title, meta, brand: doc.source || undefined, body: `<div class="thread">${messagesHtml(doc, ctx)}</div>` });
   }
 
   // Print page for PDF: no sidebar or script, images embedded as data: URIs, light theme, page breaks.
   // items: [{ doc, images: Map(archive path → data URI) }]
   const PRINT_CSS = `@page{margin:16mm 14mm}*{box-sizing:border-box}body{margin:0;color:#0d0d0d;background:#fff;font:11.5pt/1.6 ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,sans-serif}
-.conv+.conv{break-before:page}h1.title{font-size:20pt;line-height:1.25;margin:0 0 4px}.meta{color:#6b6b6b;font-size:9.5pt;margin:0 0 18px}
+.conv+.conv{break-before:page}.toc{margin:0 0 18px;font-size:10pt}.toc h2{font-size:12pt;margin:0 0 4px}.toc ol{margin:0;padding-left:1.4em}.toc a{color:#2564c8;text-decoration:none}h1.title{font-size:20pt;line-height:1.25;margin:0 0 4px}.meta{color:#6b6b6b;font-size:9.5pt;margin:0 0 18px}
 .msg{margin:14px 0;break-inside:auto}.msg.user .bubble{background:#f4f4f4;border-radius:14px;padding:8px 14px;margin-left:12%}.msg-meta{font-size:8.5pt;color:#8a8a8a;margin-top:2px}.msg.user .msg-meta{text-align:right}
 .prose p{margin:0 0 .8em;white-space:pre-wrap}.prose h1,.prose h2,.prose h3{line-height:1.3;margin:1.1em 0 .5em;break-after:avoid}.prose h1{font-size:16pt}.prose h2{font-size:14pt}.prose h3{font-size:12pt}
 .prose ul,.prose ol{margin:0 0 .8em;padding-left:1.5em}.prose a{color:#2564c8;text-decoration:none}.prose blockquote{margin:.8em 0;padding-left:.9em;border-left:3px solid #ddd;color:#555}
@@ -502,9 +540,9 @@ code{font:9.5pt/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.code{m
 sup.fn a{font-size:7.5pt;color:#6b6b6b;text-decoration:none}.footnotes{font-size:9pt;color:#555;padding-left:1.4em}.footnotes a{color:#2564c8;overflow-wrap:anywhere}
 .sources{font-size:9pt;color:#555}.sources a{display:inline-block;margin:0 8px 4px 0;color:#2564c8}.sources .label{font-weight:600}.failed{color:#c33}`;
 
-  function toPrintHtml(items, { t, lang, exportedAt }) {
-    const sections = items.map(({ doc, images }) => {
-      const ctx = { t, print: true, codeCard: printCodeCard, img: path => images?.get(path) || hrefFor(path) };
+  function toPrintHtml(items, { t, lang, exportedAt, toc = false }) {
+    const sections = items.map(({ doc, images }, index) => {
+      const ctx = { t, print: true, toc, anchor: `msg-${index}-`, codeCard: printCodeCard, img: path => images?.get(path) || hrefFor(path) };
       const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`,
         exportedAt && `${t("renderExported")}: ${exportedAt}`].filter(Boolean).join(" · ");
       return `<section class="conv"><h1 class="title">${escapeHtml(doc.title)}</h1><p class="meta">${escapeHtml(meta)}</p>${messagesHtml(doc, ctx)}</section>`;
@@ -543,7 +581,7 @@ ${sections.join("\n")}
   // Shared data read by the sidebar (assets/chats.js). chats: [{ t: title, h: path, d: date }]
   const chatsData = chats => `window.CSI_CHATS=${JSON.stringify(chats).replace(/</g, "\\u003c")};\n`;
 
-  const api = { cleanText, buildDocument, messageSummaries, toMarkdown, toText, toHtml, toPrintHtml, toHtmlIndex, toGalleryHtml, toIndexMarkdown, chatsData,
+  const api = { cleanText, buildDocument, messageSummaries, toMarkdown, toText, toCsv, toHtml, toPrintHtml, toHtmlIndex, toGalleryHtml, toIndexMarkdown, chatsData,
     markdownToHtml, escapeHtml, formatTime, hrefFor, FN_TOKEN };
   ns.render = api;
   if (typeof module !== "undefined") module.exports = api;

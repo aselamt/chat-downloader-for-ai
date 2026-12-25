@@ -5,8 +5,8 @@ const $ = selector => document.querySelector(selector);
 const form = $("#export-form");
 const button = $("#download");
 const status = $("#status");
-const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/core.js", "src/exporter.js"];
-const SETTING_FIELDS = ["scope", "formats", "attachments", "textMode", "steps", "obsidian", "gallery", "saveMode", "incremental", "messagesOnly"];
+const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/core.js", "src/exporter.js"];
+const SETTING_FIELDS = ["scope", "formats", "attachments", "textMode", "steps", "obsidian", "gallery", "saveMode", "incremental", "messagesOnly", "toc", "fileName"];
 
 let tab = null;                 // active tab (url/title are only visible on sites the extension may access)
 let windowId = null;
@@ -50,7 +50,9 @@ function currentOptions() {
     gallery: data.has("gallery"),
     saveMode: data.get("saveMode"),
     incremental: data.has("incremental"),
-    messagesOnly: data.has("messagesOnly")
+    messagesOnly: data.has("messagesOnly"),
+    toc: data.has("toc"),
+    fileName: String(data.get("fileName") || "").trim()
   };
 }
 
@@ -63,11 +65,12 @@ function saveSettings() {
 function applySettings(saved = {}) {
   if (saved.scope) form.elements.scope.value = saved.scope;
   if (Array.isArray(saved.formats)) for (const box of form.elements.formats) box.checked = saved.formats.includes(box.value);
-  for (const key of ["attachments", "steps", "obsidian", "gallery", "incremental", "messagesOnly"]) {
+  for (const key of ["attachments", "steps", "obsidian", "gallery", "incremental", "messagesOnly", "toc"]) {
     if (typeof saved[key] === "boolean") form.elements[key].checked = saved[key];
   }
   if (saved.textMode) form.elements.textMode.value = saved.textMode;
   if (saved.saveMode) form.elements.saveMode.value = saved.saveMode;
+  if (typeof saved.fileName === "string") form.elements.fileName.value = saved.fileName;
 }
 
 // ---- Folder handle (kept in IndexedDB; permission is renewed by a user action each session) ----
@@ -170,12 +173,17 @@ chrome.runtime.onConnect.addListener(port => {
 });
 
 // ---- Sekme bilgisi ----
-const isSite = kind => kind === "aimode" || kind === "antigravity"; // pages read by sites.js
-const isChatGpt = kind => kind === "chat" || kind === "share" || kind === "site";
+const isSite = kind => kind === "aimode" || kind === "antigravity" || kind === "gemini"; // pages read by sites.js
+const hasList = kind => kind === "chat" || kind === "share" || kind === "site"; // ChatGPT and the sites of providers.js
+const providerOf = target => globalThis.__csi.providers.forUrl(target?.url);
+// Whose chat list the tab shows: "chatgpt", a provider key, or null.
+const listSourceOf = target => hasList(pageKind(target)) ? providerOf(target)?.key || "chatgpt" : null;
+let listSource = null;
 
 function pageKind(target) {
   const site = globalThis.__csi.sites.kindOf(target?.url);
   if (site) return site;
+  if (providerOf(target)) return globalThis.__csi.providers.chatId(target.url) ? "chat" : "site";
   let url;
   try { url = new URL(target?.url); } catch { return "other"; }
   if (url.protocol !== "https:" || url.hostname !== "chatgpt.com") return "other";
@@ -186,19 +194,21 @@ function pageKind(target) {
 
 // Identifies whose messages are listed: the chat ID, or the page address where there is none.
 const messageKey = target => chatIdOf(target) || (isSite(pageKind(target)) ? target.url : null);
-const chatIdOf = target => { try { return new URL(target.url).pathname.match(/\/(?:c|share(?:\/e)?)\/([a-f0-9-]{36})/i)?.[1] || null; } catch { return null; } };
+const chatIdOf = target => { try { if (providerOf(target)) return globalThis.__csi.providers.chatId(target.url); return new URL(target.url).pathname.match(/\/(?:c|share(?:\/e)?)\/([a-f0-9-]{36})/i)?.[1] || null; } catch { return null; } };
 
 function renderTabInfo() {
   const info = $("#tab-info");
   const kind = pageKind(tab);
   info.dataset.kind = kind === "share" || isSite(kind) ? "chat" : kind;
   if (isSite(kind)) {
-    info.textContent = t(kind === "aimode" ? "tabAiMode" : "tabAntigravity");
+    info.textContent = t(kind === "aimode" ? "tabAiMode" : kind === "gemini" ? "tabGemini" : "tabAntigravity");
     info.title = info.textContent;
     return;
   }
-  const title = (tab?.title || "").replace(/^ChatGPT\s*[-–—|]\s*/i, "").trim();
-  info.textContent = kind === "chat" || kind === "share" ? `${kind === "share" ? `${t("tabShare")}: ` : ""}${title || t("tabChat")}` : t(kind === "site" ? "tabSite" : "tabOther");
+  const provider = providerOf(tab);
+  const title = (tab?.title || "").replace(/^ChatGPT\s*[-–—|]\s*/i, "").replace(/\s*[-–—|\\/]\s*(Claude|DeepSeek|Grok|Qwen( Chat)?|Le Chat|Mistral( AI)?|Perplexity|X)\s*$/i, "").trim();
+  info.textContent = kind === "chat" || kind === "share" ? `${kind === "share" ? `${t("tabShare")}: ` : provider ? `${provider.name}: ` : ""}${title || t("tabChat")}`
+    : kind !== "site" ? t("tabOther") : provider ? t("tabProviderHome", [provider.name]) : t("tabSite");
   info.title = info.textContent;
 }
 
@@ -270,7 +280,7 @@ async function loadMessages(force = false) {
       await chrome.scripting.executeScript({ target, files: FILES });
       const [{ result }] = await chrome.scripting.executeScript({ target, func: id => globalThis.chatGPTListMessages(id), args: [chatId] });
       if (!result?.ok) throw new Error(result?.error || t("errListFailed"));
-      showMessages({ chatId, items: result.items });
+      showMessages({ chatId, assistant: result.assistant, items: result.items });
     }
   } catch (error) {
     messageState = "error";
@@ -344,7 +354,7 @@ function renderList() {
   list.textContent = "";
   if (listState === "loading") return listMessage(list, t("pickLoading"));
   if (listState === "error") return listMessage(list, listError, true);
-  if (!conversations) return listMessage(list, t(isChatGpt(pageKind(tab)) ? "pickLoading" : "errWrongSite"));
+  if (!conversations) return listMessage(list, t(hasList(pageKind(tab)) ? "pickLoading" : "errWrongSite"));
   const current = chatIdOf(tab);
   const shown = filteredConversations();
   for (const item of shown) {
@@ -375,14 +385,17 @@ function renderList() {
 const visibleIds = () => [...document.querySelectorAll("#pick-list input")].map(input => input.value);
 
 async function loadList(force = false) {
-  if (!isChatGpt(pageKind(tab)) || listState === "loading" || (conversations && !force)) return renderList();
+  if (!hasList(pageKind(tab)) || listState === "loading" || (conversations && !force)) return renderList();
   listState = "loading";
+  listSource = listSourceOf(tab);
   renderList();
+  const source = listSource;
   try {
     const target = { tabId: tab.id };
     await chrome.scripting.executeScript({ target, files: FILES });
     const [{ result }] = await chrome.scripting.executeScript({ target, func: () => globalThis.chatGPTListConversations() });
     if (!result?.ok) throw new Error(result?.error || t("errListFailed"));
+    if (source !== listSource) return; // the tab moved to another site meanwhile
     conversations = result.items;
     const known = new Set(conversations.map(item => item.id));
     for (const id of selected) if (!known.has(id)) selected.delete(id);
@@ -391,6 +404,7 @@ async function loadList(force = false) {
     renderProjects();
     listState = "ready";
   } catch (error) {
+    if (source !== listSource) return;
     listState = "error";
     listError = error.message;
   }
@@ -462,14 +476,18 @@ function refresh() {
   const messagesOnly = current && options.messagesOnly;
   const kind = pageKind(tab);
   const site = isSite(kind);
-  const gallery = options.gallery && !site;
-  form.elements.attachments.disabled = all || site;
-  $("#site-note").hidden = !site;
+  const provider = providerOf(tab);
+  const noFiles = site || Boolean(provider); // only ChatGPT's attachments can be downloaded
+  const gallery = options.gallery && !noFiles;
+  form.elements.attachments.disabled = all || noFiles;
+  $("#site-note").hidden = !noFiles;
+  $("#site-note").textContent = provider && !site ? t("providerNote", [provider.name]) : t("siteNote");
+  for (const value of ["archived", "gpt"]) $(`#pick-filter option[value="${value}"]`).hidden = Boolean(provider);
   $("#scope-row").hidden = site;
-  $("#gallery-row").hidden = site;
+  $("#gallery-row").hidden = noFiles;
   $("#steps-row").hidden = site;
-  $("#attachment-fieldset").hidden = all || site;
-  $("#text-mode").hidden = all || site || !attachments || !formats.some(format => ["md", "html", "docx", "pdf"].includes(format));
+  $("#attachment-fieldset").hidden = all || noFiles;
+  $("#text-mode").hidden = all || noFiles || !attachments || !formats.some(format => ["md", "html", "docx", "pdf"].includes(format));
   $("#bulk-note").hidden = !all;
   $("#picker").hidden = !choose;
   $("#messages").hidden = !current;
@@ -480,7 +498,7 @@ function refresh() {
   $("#folder-note").hidden = saveMode !== "folder";
   $("#download-label").textContent = choose ? t("pickStart", [String(selected.size)]) : t("downloadButton");
   const running = progressByTab.get(tab?.id)?.state === "running";
-  const ready = current ? kind === "chat" || kind === "share" || site : isChatGpt(kind);
+  const ready = current ? kind === "chat" || kind === "share" || site : hasList(kind);
   const problem = !ready ? (current ? "errOpenChat" : "errWrongSite")
     : formats.length === 0 && !gallery ? "errNoFormat"
     : choose && selected.size === 0 && listState === "ready" ? "errNoSelection"
@@ -516,7 +534,7 @@ form.addEventListener("submit", async event => {
     if (options.saveMode === "folder") await ensureFolderPermission();
     const kind = pageKind(tab);
     const site = isSite(kind);
-    if (options.scope === "current" ? !(kind === "chat" || kind === "share" || site) : !isChatGpt(kind)) throw new Error(t(options.scope === "current" ? "errOpenChat" : "errWrongSite"));
+    if (options.scope === "current" ? !(kind === "chat" || kind === "share" || site) : !hasList(kind)) throw new Error(t(options.scope === "current" ? "errOpenChat" : "errWrongSite"));
     if (options.scope === "choose") options.selection = conversations.filter(item => selected.has(item.id));
     if (options.scope === "current" && options.messagesOnly) options.messageIds = [...selectedMessages];
     if (options.scope !== "current" && options.incremental) options.known = backupState;
@@ -553,10 +571,17 @@ form.addEventListener("submit", async event => {
 async function setTab(next) {
   const previous = tab;
   tab = next;
+  const source = listSourceOf(tab);
+  if (source && listSource && source !== listSource) { // another site: its own chats
+    listSource = null;
+    conversations = null;
+    listState = "idle";
+    selected.clear();
+  }
   renderTabInfo();
   renderProgress();
   const options = currentOptions();
-  if (!isChatGpt(pageKind(previous)) && isChatGpt(pageKind(tab)) && options.scope === "choose") loadList();
+  if (options.scope === "choose" && source && (!hasList(pageKind(previous)) || !conversations)) loadList();
   else if (options.scope === "choose") renderList();
   if (options.scope === "current" && options.messagesOnly && messageKey(previous) !== messageKey(tab)) loadMessages();
   refresh();

@@ -5,12 +5,12 @@ const path = require("path");
 
 const tr = {
   extName: "Yapay Zekâ Sohbet İndirici",
-  extDescription: "ChatGPT, Google AI Mode ve Antigravity sohbetlerini PDF, Word, Markdown, HTML veya JSON olarak kaydet. Veri cihazından çıkmaz.",
+  extDescription: "ChatGPT, Claude, Gemini, Grok, DeepSeek ve daha fazlasındaki sohbetleri PDF, Word, Markdown vb. kaydet. Veri cihazında kalır.",
   actionTitle: "Yapay Zekâ Sohbet İndirici",
   commandDescription: "Sohbet İndir panelini aç",
   tabChat: "Açık sohbet",
   tabSite: "chatgpt.com — kayıtlı bir sohbet açık değil",
-  tabOther: "Desteklenen bir sayfada değilsin (ChatGPT, Google AI Mode, Antigravity)",
+  tabOther: "Desteklenen bir sayfada değilsin (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)",
   pickLoading: "Sohbetler yükleniyor…",
   pickReload: "Listeyi yenile",
   pickCurrent: "Açık",
@@ -49,12 +49,12 @@ const tr = {
   bulkNote: "Tüm sohbetler eksiz indirilir (galeri açıksa yalnızca görseller). Sohbet sayısına göre birkaç dakika sürebilir.",
   downloadButton: "İndir",
   footerLocal: "Her şey tarayıcında çalışır; veri üçüncü bir tarafa gönderilmez.",
-  footerDisclaimer: "OpenAI veya Google ile bağlantılı değildir. ChatGPT, OpenAI'nin; Google ve Antigravity, Google'ın ticari markalarıdır.",
+  footerDisclaimer: "Bu sitelerin hiçbirinin sahibiyle bağlantılı değildir. Ürün adları sahiplerinin ticari markalarıdır.",
 
-  errOpenChat: "Önce indirmek istediğin konuşmayı aç (chatgpt.com, Google AI Mode veya Antigravity).",
-  errWrongSite: "Bu özellik için chatgpt.com sekmesinde olmalısın.",
+  errOpenChat: "Önce indirmek istediğin konuşmayı desteklenen bir sitede aç.",
+  errWrongSite: "Bu özellik için ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral veya Perplexity sekmesinde olmalısın.",
   errNoFormat: "En az bir biçim seç.",
-  errNoChat: "Kaydedilmiş bir sohbet aç; adresinde /c/ bulunmalı.",
+  errNoChat: "Önce kaydedilmiş bir sohbet aç.",
   errInternal: "Eklenti dosyaları yüklenemedi; sayfayı yenileyip tekrar dene.",
   errRunning: "Bu sekmede bir indirme zaten devam ediyor.",
   errSession: "Oturum alınamadı",
@@ -177,17 +177,29 @@ const tr = {
   errTranscriptIncomplete: "Eski mesajların tamamı yüklenemedi; sohbetin en başına kaydırıp yeniden dene. İndirme sürerken sekme açık kalmalı.",
   errStaleMessages: "Açık sohbet değişmiş; mesaj listesi yenilendi. Seçimini kontrol edip yeniden indir.",
   statusReading: "Sohbet sayfadan okunuyor… Uzun sohbetlerde sayfa kendiliğinden kayabilir.",
-  readmeTranscript: "conversation.*: Sayfada görünen konuşmanın dökümü. JSON dosyası sunucu verisi değil, sayfadan okunan metindir.\n\nDosya ekleri indirilmez; kapalı akıl yürütme ve araç adımları dahil edilmez. Site yapısı değişirse bazı içerik eksik kalabilir; sohbetle karşılaştırın.\n"
+  readmeTranscript: "conversation.*: Sayfada görünen konuşmanın dökümü. JSON dosyası sunucu verisi değil, sayfadan okunan metindir.\n\nDosya ekleri indirilmez; kapalı akıl yürütme ve araç adımları dahil edilmez. Site yapısı değişirse bazı içerik eksik kalabilir; sohbetle karşılaştırın.\n",
+
+  // v4: more sites, CSV, table of contents, file names
+  errSignIn: "{1} oturumu bulunamadı; giriş yapıp sayfayı yenile.",
+  tabProviderHome: "{1} — kayıtlı bir sohbet açık değil",
+  tabGemini: "Gemini sohbeti",
+  providerNote: "{1} sohbetleri sitenin kendi oturumunla, resmî olmayan arayüzünden okunur. Ek dosyalar indirilmez; adları ve alınabiliyorsa metinleri yazılır.",
+  readmeProvider: "conversation.json: {1} sunucusundan okunan veri, ortak sohbet yapısında (ham yanıt “raw” alanında).\nconversation.md / .html / .txt / .csv / .docx: Seçili dalın okunabilir hâli.\n\nBu eklenti sitenin resmî olmayan dahili arayüzünü kullanır; site değişirse bazı içerik eksik kalabilir. Sohbetle karşılaştırın. Ek dosyalar indirilmez.\n",
+  renderContents: "İçindekiler",
+  tocOption: "İçindekiler ekle",
+  tocOptionHint: "Sorularının listesini belgenin başına koyar (Markdown, HTML, TXT, PDF, Word).",
+  fileNameOption: "Dosya adı",
+  fileNameOptionHint: "Tek sohbet için kalıp: süslü ayraç içinde title, date, site, id. Boş bırakılırsa başlık ve kimlik kullanılır."
 };
 
 const en = {
   extName: "Chat Downloader for AI",
-  extDescription: "Save ChatGPT, Google AI Mode and Antigravity chats as PDF, Word, Markdown, HTML or JSON. Your data stays on your device.",
+  extDescription: "Save chats from ChatGPT, Claude, Gemini, Grok, DeepSeek and more as PDF, Word, Markdown etc. Your data stays on your device.",
   actionTitle: "Chat Downloader for AI",
   commandDescription: "Open the Chat Downloader panel",
   tabChat: "Open chat",
   tabSite: "chatgpt.com — no saved chat is open",
-  tabOther: "This page is not supported (ChatGPT, Google AI Mode, Antigravity)",
+  tabOther: "This page is not supported (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)",
   pickLoading: "Loading chats…",
   pickReload: "Reload list",
   pickCurrent: "Open",
@@ -226,12 +238,12 @@ const en = {
   bulkNote: "All chats are exported without attachments (only images if the gallery is on). This can take a few minutes depending on how many chats you have.",
   downloadButton: "Download",
   footerLocal: "Everything runs in your browser; no data is sent to any third party.",
-  footerDisclaimer: "Not affiliated with OpenAI or Google. ChatGPT is a trademark of OpenAI; Google and Antigravity are trademarks of Google.",
+  footerDisclaimer: "Not affiliated with the owners of any of these sites. Product names are trademarks of their owners.",
 
-  errOpenChat: "Open the conversation you want to download first (chatgpt.com, Google AI Mode or Antigravity).",
-  errWrongSite: "Open a chatgpt.com tab to use this option.",
+  errOpenChat: "Open the conversation you want to download on a supported site first.",
+  errWrongSite: "Open a ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral or Perplexity tab to use this option.",
   errNoFormat: "Select at least one format.",
-  errNoChat: "Open a saved chat; its address must contain /c/.",
+  errNoChat: "Open a saved chat first.",
   errInternal: "The extension files could not be loaded; reload the page and try again.",
   errRunning: "A download is already in progress in this tab.",
   errSession: "Could not get the session",
@@ -354,7 +366,19 @@ const en = {
   errTranscriptIncomplete: "Not all older messages could be loaded; scroll to the start of the chat and try again. Keep the tab in front while it downloads.",
   errStaleMessages: "The open chat has changed, so the message list was reloaded. Check your selection and download again.",
   statusReading: "Reading the chat from the page… Long chats may scroll by themselves.",
-  readmeTranscript: "conversation.*: A transcript of the conversation as shown on the page. The JSON file holds the text read from the page, not server data.\n\nFile attachments are not downloaded, and collapsed reasoning and tool steps are left out. If the site changes, some content may be missing; compare with the chat.\n"
+  readmeTranscript: "conversation.*: A transcript of the conversation as shown on the page. The JSON file holds the text read from the page, not server data.\n\nFile attachments are not downloaded, and collapsed reasoning and tool steps are left out. If the site changes, some content may be missing; compare with the chat.\n",
+
+  // v4: more sites, CSV, table of contents, file names
+  errSignIn: "No {1} session found; sign in and reload the page.",
+  tabProviderHome: "{1} — no saved chat is open",
+  tabGemini: "Gemini chat",
+  providerNote: "{1} chats are read with your own session through the site's unofficial interface. Attached files are not downloaded; their names, and their text where available, are included.",
+  readmeProvider: "conversation.json: The data read from {1}, in a common chat structure (the raw response is under “raw”).\nconversation.md / .html / .txt / .csv / .docx: A readable version of the selected branch.\n\nThis extension uses the site's unofficial internal interface; if the site changes, some content may be missing. Compare with the chat. Attached files are not downloaded.\n",
+  renderContents: "Contents",
+  tocOption: "Add a table of contents",
+  tocOptionHint: "Lists your prompts at the start of the document (Markdown, HTML, TXT, PDF, Word).",
+  fileNameOption: "File name",
+  fileNameOptionHint: "Pattern for a single chat: title, date, site and id in curly braces. Empty uses title and ID."
 };
 
 function toChrome(messages) {

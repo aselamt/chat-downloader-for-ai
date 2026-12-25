@@ -1,12 +1,12 @@
 // 日本語
 module.exports = {
   extName: "AIチャットダウンローダー",
-  extDescription: "ChatGPT・Google AI モード・Antigravity の会話を PDF、Word、Markdown、HTML、JSON で保存。データは端末から出ません。",
+  extDescription: "ChatGPT・Claude・Gemini・Grok・DeepSeek などの会話を PDF、Word、Markdown などで保存。データは端末から出ません。",
   actionTitle: "AIチャットダウンローダー",
   commandDescription: "チャットダウンローダーのパネルを開く",
   tabChat: "開いているチャット",
   tabSite: "chatgpt.com — 保存済みのチャットが開かれていません",
-  tabOther: "このページには対応していません（ChatGPT、Google AI モード、Antigravity）",
+  tabOther: "このページには対応していません（ChatGPT、Claude、Gemini、Grok、DeepSeek、Qwen、Mistral、Perplexity など）",
   pickLoading: "チャットを読み込み中…",
   pickReload: "一覧を再読み込み",
   pickCurrent: "表示中",
@@ -44,11 +44,11 @@ module.exports = {
   bulkNote: "すべてのチャットは添付ファイルなしで書き出されます(ギャラリーをオンにすると画像のみ)。チャット数によっては数分かかります。",
   downloadButton: "ダウンロード",
   footerLocal: "すべてブラウザー内で処理され、第三者にデータは送信されません。",
-  footerDisclaimer: "OpenAI および Google とは無関係です。ChatGPT は OpenAI の、Google と Antigravity は Google の商標です。",
-  errOpenChat: "先にダウンロードしたい会話を開いてください（chatgpt.com、Google AI モード、Antigravity）。",
-  errWrongSite: "このオプションを使うには chatgpt.com のタブを開いてください。",
+  footerDisclaimer: "これらのサイトの運営者とは関係ありません。製品名は各社の商標です。",
+  errOpenChat: "対応サイトで、ダウンロードしたい会話を先に開いてください。",
+  errWrongSite: "この機能を使うには、ChatGPT、Claude、Grok、DeepSeek、Qwen、Mistral、Perplexity のいずれかのタブを開いてください。",
   errNoFormat: "形式を1つ以上選んでください。",
-  errNoChat: "保存済みのチャットを開いてください(アドレスに /c/ が必要です)。",
+  errNoChat: "先に保存済みのチャットを開いてください。",
   errInternal: "拡張機能のファイルを読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
   errRunning: "このタブではすでにダウンロードが進行中です。",
   errSession: "セッションを取得できませんでした",
@@ -165,5 +165,17 @@ module.exports = {
   errTranscriptIncomplete: "古いメッセージをすべて読み込めませんでした。会話の先頭までスクロールしてから再試行してください。ダウンロード中はタブを前面に表示したままにしてください。",
   errStaleMessages: "開いている会話が変わったため、メッセージ一覧を読み直しました。選択を確認して、もう一度ダウンロードしてください。",
   statusReading: "ページから会話を読み取っています…　長い会話は自動でスクロールすることがあります。",
-  readmeTranscript: "conversation.*：ページに表示された会話の書き起こしです。JSON ファイルはサーバーのデータではなく、ページから読み取ったテキストです。\n\n添付ファイルは保存されず、折りたたまれた思考やツールの手順は含まれません。サイトが変わると内容が欠けることがあります。会話と見比べてください。\n"
+  readmeTranscript: "conversation.*：ページに表示された会話の書き起こしです。JSON ファイルはサーバーのデータではなく、ページから読み取ったテキストです。\n\n添付ファイルは保存されず、折りたたまれた思考やツールの手順は含まれません。サイトが変わると内容が欠けることがあります。会話と見比べてください。\n",
+
+  // v4
+  errSignIn: "{1} のセッションが見つかりません。ログインしてページを再読み込みしてください。",
+  tabProviderHome: "{1} — 保存済みのチャットは開かれていません",
+  tabGemini: "Gemini の会話",
+  providerNote: "{1} の会話は、ご自身のセッションでサイトの非公式インターフェースから読み取ります。添付ファイルはダウンロードされません。ファイル名と、取得できる場合は本文が含まれます。",
+  readmeProvider: "conversation.json: {1} から読み取ったデータ（共通の会話構造。生の応答は「raw」にあります）。\nconversation.md / .html / .txt / .csv / .docx: 選択中の分岐の読みやすい版。\n\nこの拡張機能はサイトの非公式な内部インターフェースを使用します。サイトが変更されると内容が欠ける場合があるため、会話と見比べてください。添付ファイルはダウンロードされません。\n",
+  renderContents: "目次",
+  tocOption: "目次を追加",
+  tocOptionHint: "自分の質問の一覧を文書の先頭に入れます（Markdown、HTML、TXT、PDF、Word）。",
+  fileNameOption: "ファイル名",
+  fileNameOptionHint: "1 件の会話用のパターン：波かっこ付きの title、date、site、id。空欄ならタイトルと ID。"
 };

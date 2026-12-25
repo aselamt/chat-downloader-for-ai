@@ -3,7 +3,7 @@
     "message": "AIチャットダウンローダー"
   },
   "extDescription": {
-    "message": "ChatGPT・Google AI モード・Antigravity の会話を PDF、Word、Markdown、HTML、JSON で保存。データは端末から出ません。"
+    "message": "ChatGPT・Claude・Gemini・Grok・DeepSeek などの会話を PDF、Word、Markdown などで保存。データは端末から出ません。"
   },
   "actionTitle": {
     "message": "AIチャットダウンローダー"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com — 保存済みのチャットが開かれていません"
   },
   "tabOther": {
-    "message": "このページには対応していません（ChatGPT、Google AI モード、Antigravity）"
+    "message": "このページには対応していません（ChatGPT、Claude、Gemini、Grok、DeepSeek、Qwen、Mistral、Perplexity など）"
   },
   "pickLoading": {
     "message": "チャットを読み込み中…"
@@ -145,19 +145,19 @@
     "message": "すべてブラウザー内で処理され、第三者にデータは送信されません。"
   },
   "footerDisclaimer": {
-    "message": "OpenAI および Google とは無関係です。ChatGPT は OpenAI の、Google と Antigravity は Google の商標です。"
+    "message": "これらのサイトの運営者とは関係ありません。製品名は各社の商標です。"
   },
   "errOpenChat": {
-    "message": "先にダウンロードしたい会話を開いてください（chatgpt.com、Google AI モード、Antigravity）。"
+    "message": "対応サイトで、ダウンロードしたい会話を先に開いてください。"
   },
   "errWrongSite": {
-    "message": "このオプションを使うには chatgpt.com のタブを開いてください。"
+    "message": "この機能を使うには、ChatGPT、Claude、Grok、DeepSeek、Qwen、Mistral、Perplexity のいずれかのタブを開いてください。"
   },
   "errNoFormat": {
     "message": "形式を1つ以上選んでください。"
   },
   "errNoChat": {
-    "message": "保存済みのチャットを開いてください(アドレスに /c/ が必要です)。"
+    "message": "先に保存済みのチャットを開いてください。"
   },
   "errInternal": {
     "message": "拡張機能のファイルを読み込めませんでした。ページを再読み込みしてもう一度お試しください。"
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.*：ページに表示された会話の書き起こしです。JSON ファイルはサーバーのデータではなく、ページから読み取ったテキストです。\n\n添付ファイルは保存されず、折りたたまれた思考やツールの手順は含まれません。サイトが変わると内容が欠けることがあります。会話と見比べてください。\n"
+  },
+  "errSignIn": {
+    "message": "$P1$ のセッションが見つかりません。ログインしてページを再読み込みしてください。",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$ — 保存済みのチャットは開かれていません",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Gemini の会話"
+  },
+  "providerNote": {
+    "message": "$P1$ の会話は、ご自身のセッションでサイトの非公式インターフェースから読み取ります。添付ファイルはダウンロードされません。ファイル名と、取得できる場合は本文が含まれます。",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json: $P1$ から読み取ったデータ（共通の会話構造。生の応答は「raw」にあります）。\nconversation.md / .html / .txt / .csv / .docx: 選択中の分岐の読みやすい版。\n\nこの拡張機能はサイトの非公式な内部インターフェースを使用します。サイトが変更されると内容が欠ける場合があるため、会話と見比べてください。添付ファイルはダウンロードされません。\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "目次"
+  },
+  "tocOption": {
+    "message": "目次を追加"
+  },
+  "tocOptionHint": {
+    "message": "自分の質問の一覧を文書の先頭に入れます（Markdown、HTML、TXT、PDF、Word）。"
+  },
+  "fileNameOption": {
+    "message": "ファイル名"
+  },
+  "fileNameOptionHint": {
+    "message": "1 件の会話用のパターン：波かっこ付きの title、date、site、id。空欄ならタイトルと ID。"
   }
 }

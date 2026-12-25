@@ -13,6 +13,7 @@ const docx = require(path.join(root, "src/docx.js"));
 const core = require(path.join(root, "src/core.js"));
 const zip = require(path.join(root, "src/zip.js"));
 const sites = require(path.join(root, "src/sites.js"));
+const providers = require(path.join(root, "src/providers.js"));
 const { tr, en, all: allLocales, check: checkLocales } = require("./locales.js");
 
 let passed = 0;
@@ -260,7 +261,9 @@ assert "word/media/image1.png" in z.namelist() and "<w:tbl>" in d and "<w:hyperl
 assert "&lt;naïve&gt;" in d and "x^2" in d
 print("ok")`, file]).toString().trim();
       assert.strictEqual(out, "ok");
-      const text = execFileSync("textutil", ["-convert", "txt", "-stdout", file]).toString();
+      let text;
+      try { text = execFileSync("textutil", ["-convert", "txt", "-stdout", file]).toString(); }
+      catch (error) { if (error.code !== "ENOENT") throw error; console.log("    (textutil is macOS only; skipped)"); return; }
       for (const piece of ["Special <test>", "Hello bold and link", "Heading", "const x = 1 < 2;", "quote", "one", "inner"]) assert.ok(text.includes(piece), `missing from textutil output: ${piece}\n${text}`);
     } finally { fs.unlinkSync(file); }
   });
@@ -340,6 +343,212 @@ print("ok")`, file]).toString();
     } finally { fs.unlinkSync(file); }
   });
 
+  console.log("other sites (mock APIs)");
+  // route(url, init) returns a JSON body, or [status, body].
+  const siteCtx = (key, route, env = {}) => {
+    const provider = providers.byKey[key];
+    const calls = [];
+    const fetchImpl = async (href, init = {}) => {
+      const url = new URL(href);
+      assert.strictEqual(url.origin, provider.origins[0], "only the site itself is asked");
+      calls.push({ url, init });
+      const answer = route(url, init);
+      const [status, body] = Array.isArray(answer) && typeof answer[0] === "number" ? answer : answer === undefined ? [404, {}] : [200, answer];
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    };
+    const storage = env.storage || {};
+    return { calls, ctx: { t, lang: "en", provider, status() {}, client: core.createClient({ fetchImpl, origin: provider.origins[0], sleep: async () => {} }),
+      env: { localStorage: { getItem: k => storage[k] ?? null }, cookie: env.cookie || "", resources: () => env.resources || [] } } };
+  };
+  const exportSite = async (ctx, id, opts = {}) => core.exportConversation({ id, ctx, opts: { formats: ["md", "html", "txt", "json", "csv", "docx"], steps: true, ...opts } });
+
+  await test("sites: tab addresses map to the right adapter and chat ID", () => {
+    const cases = [
+      ["https://claude.ai/chat/11111111-1111-1111-1111-111111111111", "claude", "11111111-1111-1111-1111-111111111111"],
+      ["https://chat.deepseek.com/a/chat/s/22222222-2222-2222-2222-222222222222", "deepseek", "22222222-2222-2222-2222-222222222222"],
+      ["https://grok.com/c/33333333-3333-3333-3333-333333333333?rid=r", "grok", "33333333-3333-3333-3333-333333333333"],
+      ["https://grok.com/", "grok", null],
+      ["https://x.com/i/grok?conversation=1800000000000000001", "xgrok", "1800000000000000001"],
+      ["https://x.com/i/grok", "xgrok", null],
+      ["https://chat.qwen.ai/c/44444444-4444-4444-4444-444444444444", "qwen", "44444444-4444-4444-4444-444444444444"],
+      ["https://chat.mistral.ai/work", "mistral", null],
+      ["https://chat.mistral.ai/work/55555555-5555-5555-5555-555555555555", "mistral", "55555555-5555-5555-5555-555555555555"],
+      ["https://www.perplexity.ai/search/what-is-zip-abc123", "perplexity", "what-is-zip-abc123"],
+      ["https://www.perplexity.ai/", "perplexity", null]
+    ];
+    for (const [url, key, id] of cases) {
+      assert.strictEqual(providers.forUrl(url)?.key, key, url);
+      assert.strictEqual(providers.chatId(url), id, url);
+    }
+    for (const url of ["https://x.com/home", "https://x.com/i/grokking", "https://grok.com.evil.test/c/x", "http://grok.com/", "https://chatgpt.com/", "", undefined]) assert.strictEqual(providers.forUrl(url), null, String(url));
+    assert.strictEqual(sites.kindOf("https://gemini.google.com/app/0123456789abcdef"), "gemini");
+    assert.strictEqual(sites.kindOf("https://gemini.google.com/u/1/gem/coder/0123456789abcdef"), "gemini");
+    assert.strictEqual(sites.kindOf("https://gemini.google.com/app"), null);
+  });
+
+  await test("Claude: paged list; branch, thinking, artifacts, attachments", async () => {
+    const { ctx } = siteCtx("claude", url => {
+      if (url.pathname === "/api/organizations/org-1/chat_conversations_v2") {
+        const offset = Number(url.searchParams.get("offset"));
+        return { data: [{ uuid: `c${offset}`, name: `Chat ${offset}`, updated_at: `2026-01-0${offset + 1}T00:00:00Z` }], has_more: offset < 1 };
+      }
+      if (url.pathname === "/api/organizations/org-1/chat_conversations/abc") return { name: "Claude chat", created_at: "2026-01-01T00:00:00Z", current_leaf_message_uuid: "m2", model: "claude-x", chat_messages: [
+        { uuid: "m1", sender: "human", index: 0, content: [{ type: "text", text: "Write code" }], attachments: [{ file_name: "a.txt", extracted_content: "attached words" }] },
+        { uuid: "old", sender: "assistant", index: 1, parent_message_uuid: "m1", content: [{ type: "text", text: "discarded answer" }] },
+        { uuid: "m2", sender: "assistant", index: 2, parent_message_uuid: "m1", content: [{ type: "thinking", thinking: "let me think" }, { type: "text", text: "Here:" },
+          { type: "tool_use", name: "artifacts", input: { id: "x", title: "Script", language: "python", content: "print(1)" } }] }
+      ] };
+    }, { cookie: "a=1; lastActiveOrg=org-1" });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["c1", "c0"]);
+    const r = await exportSite(ctx, "abc");
+    for (const piece of ["# Claude chat", "attached words", "Here:", "**Script**", "```python", "print(1)", "let me think", "## Claude"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
+    assert.ok(!r.text.md.includes("discarded answer"));
+    assert.strictEqual(r.doc.url, "https://claude.ai/chat/abc");
+  });
+
+  await test("DeepSeek: token from storage, cursor paging, thinking and citations", async () => {
+    const ok = biz_data => ({ code: 0, data: { biz_code: 0, biz_data } });
+    const { ctx, calls } = siteCtx("deepseek", url => {
+      if (url.pathname === "/api/v0/chat_session/fetch_page") return url.searchParams.has("lte_cursor.updated_at")
+        ? ok({ chat_sessions: [{ id: "s2", title: "Older", updated_at: 1700000000 }], has_more: false })
+        : ok({ chat_sessions: [{ id: "s1", title: "Newer", updated_at: 1800000000, pinned: false }], has_more: true });
+      if (url.pathname === "/api/v0/chat/history_messages") return ok({ chat_session: { title: "Deep", current_message_id: 2 }, chat_messages: [
+        { message_id: 1, parent_id: null, role: "USER", fragments: [{ type: "REQUEST", content: "Search it, arr[1]" }] },
+        { message_id: 2, parent_id: 1, role: "ASSISTANT", fragments: [{ type: "THINK", content: "hmm" }, { type: "SEARCH", results: [{ cite_index: 1, url: "https://ex.com/a", title: "A" }] },
+          { type: "RESPONSE", content: "Found [citation:1]. `x[citation:1]`" }] }] });
+    }, { storage: { userToken: JSON.stringify({ value: "tk" }) } });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["s1", "s2"]);
+    assert.strictEqual(calls[0].init.headers.authorization, "Bearer tk");
+    const r = await exportSite(ctx, "s1");
+    assert.ok(r.text.md.includes("Found [^1].") && r.text.md.includes("[^1]: [A](https://ex.com/a)") && r.text.md.includes("`x[citation:1]`") && r.text.md.includes("hmm"), r.text.md);
+    const signedOut = siteCtx("deepseek", () => ({}));
+    await assert.rejects(core.listConversations(signedOut.ctx), /No DeepSeek session/);
+  });
+
+  await test("Grok (grok.com): response tree, shown branch, sources", async () => {
+    const id = "33333333-3333-3333-3333-333333333333";
+    const { ctx, calls } = siteCtx("grok", (url, init) => {
+      const p = url.pathname;
+      if (p === "/rest/app-chat/conversations") return url.searchParams.get("pageToken") ? { conversations: [{ conversationId: "g2", title: "Two", modifyTime: "2026-01-01T00:00:00Z" }] }
+        : { conversations: [{ conversationId: "g1", title: "One", modifyTime: "2026-02-01T00:00:00Z" }], nextPageToken: "n" };
+      if (p === `/rest/app-chat/conversations/${id}/response-node`) return { responseNodes: [{ responseId: "u1" }, { responseId: "a1", parentResponseId: "u1" }, { responseId: "a2", parentResponseId: "u1" }] };
+      if (p === `/rest/app-chat/conversations/${id}/load-responses`) {
+        assert.strictEqual(init.method, "POST");
+        assert.deepStrictEqual(JSON.parse(init.body), { responseIds: ["u1", "a1", "a2"] });
+        return { responses: [{ responseId: "u1", sender: "human", message: "Hi", createTime: "2026-01-01T00:00:00Z" },
+          { responseId: "a1", sender: "ASSISTANT", message: "First answer", createTime: "2026-01-01T00:00:01Z" },
+          { responseId: "a2", sender: "ASSISTANT", message: 'Second <grok:render card_id="k" card_type="citation_card"></grok:render>', createTime: "2026-01-01T00:00:02Z",
+            cardAttachmentsJson: [JSON.stringify({ id: "k", url: "https://ex.com/g" })], generatedImageUrls: ["users/1/image.jpg"] }] };
+      }
+      if (p === `/rest/app-chat/conversations_v2/${id}`) return { conversation: { title: "Grok chat" } };
+    });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["g1", "g2"]);
+    const newest = await exportSite(ctx, id);
+    assert.ok(newest.text.md.includes("# Grok chat") && newest.text.md.includes("Second [^1]") && newest.text.md.includes("https://assets.grok.com/users/1/image.jpg") && !newest.text.md.includes("First answer"), newest.text.md);
+    const chosen = await core.loadConversation(ctx, id, { url: `https://grok.com/c/${id}?rid=a1` });
+    assert.strictEqual(chosen.current_node, "a1");
+    assert.ok(calls.some(c => c.url.pathname.endsWith("load-responses")));
+  });
+
+  await test("Grok (x.com): GraphQL with the page's query ID and session", async () => {
+    const { ctx, calls } = siteCtx("xgrok", url => {
+      const [, queryId, operation] = url.pathname.match(/^\/i\/api\/graphql\/([\w-]+)\/(\w+)$/);
+      const variables = JSON.parse(url.searchParams.get("variables"));
+      if (operation === "GrokHistory") { assert.strictEqual(queryId, "FRESH-id"); return { data: { grok_conversation_history: { items: [{ grokConversation: { rest_id: "1800000000000000001" }, title: "X chat", created_at_ms: 1760000000000 }] } } }; }
+      assert.strictEqual(variables.restId, "1800000000000000001");
+      return { data: { grok_conversation_items_by_rest_id: { items: [
+        { chat_item_id: "2", sender_type: "Agent", message: "Answer", created_at_ms: 1760000000000 },
+        { chat_item_id: "1", sender_type: "User", message: "Question", created_at_ms: 1760000000000 }] } } };
+    }, { cookie: "ct0=csrf123", resources: ["https://x.com/i/api/graphql/FRESH-id/GrokHistory?variables=%7B%7D"] });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.title), ["X chat"]);
+    const r = await exportSite(ctx, "1800000000000000001");
+    assert.ok(r.text.md.indexOf("Question") < r.text.md.indexOf("Answer") && r.text.md.includes("# X chat"), r.text.md);
+    assert.strictEqual(calls[0].init.headers["x-csrf-token"], "csrf123");
+    assert.ok(calls[0].init.headers.authorization.startsWith("Bearer "));
+    assert.strictEqual(r.doc.tag, "grok-x");
+  });
+
+  await test("Qwen: message tree, reasoning; sign-in error", async () => {
+    const { ctx } = siteCtx("qwen", url => {
+      if (url.pathname === "/api/v2/chats/") return { success: true, data: url.searchParams.get("page") === "1" ? [{ id: "q1", title: "Q", updated_at: 1760000000 }] : [] };
+      return { success: true, data: { title: "Qwen chat", chat: { history: { currentId: "b", messages: {
+        a: { role: "user", content: "Ask", timestamp: 1 },
+        b: { role: "assistant", parentId: "a", timestamp: 2, content_list: [{ phase: "think", content: "pondering" }, { phase: "answer", content: "Reply" }] } } } } } };
+    }, { storage: { token: "tk" } });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["q1"]);
+    const r = await exportSite(ctx, "q1");
+    assert.ok(r.text.md.includes("Reply") && r.text.md.includes("pondering") && r.text.md.includes("Ask"), r.text.md);
+    await assert.rejects(core.listConversations(siteCtx("qwen", () => [401, {}]).ctx), /No Qwen session/);
+  });
+
+  await test("Mistral: tRPC list and chat", async () => {
+    const wrap = (...values) => values.map(json => ({ result: { data: { json } } }));
+    const { ctx } = siteCtx("mistral", url => {
+      if (url.pathname === "/api/trpc/chat.last") return wrap(JSON.parse(url.searchParams.get("input"))[0].json.cursor
+        ? { items: [] } : { items: [{ id: "m1", generatedTitle: "M", updatedAt: "2026-01-01T00:00:00Z" }], nextCursor: "c" });
+      return wrap({ title: "Mistral chat" }, { items: [
+        { id: "a", role: "assistant", createdAt: "2026-01-01T00:00:02Z", contentChunks: [{ type: "text", text: "Bonjour" }] },
+        { id: "u", role: "user", createdAt: "2026-01-01T00:00:01Z", content: "Salut", files: [{ name: "f.pdf" }] }] });
+    });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.title), ["M"]);
+    const r = await exportSite(ctx, "m1");
+    assert.ok(r.text.md.indexOf("Salut") < r.text.md.indexOf("Bonjour") && r.text.md.includes("📎 f.pdf") && r.text.md.includes("## Le Chat"), r.text.md);
+  });
+
+  await test("Perplexity: thread list, paged entries, citations; library fallback", async () => {
+    const entry = (n, answer) => ({ uuid: `e${n}`, query_str: `Question ${n}`, blocks: [
+      { intended_usage: "ask_text", markdown_block: { answer } }, { web_result_block: { web_results: [{ url: "https://ex.com/p", name: "P" }] } }] });
+    const { ctx } = siteCtx("perplexity", (url, init) => {
+      if (url.pathname === "/rest/thread/list_ask_threads") return [{ slug: "what-is-zip-abc123", title: "Zip", last_query_datetime: "2026-01-01T00:00:00" }];
+      if (url.pathname === "/rest/thread/what-is-zip-abc123") return url.searchParams.get("offset") === "0"
+        ? { thread_metadata: { title: "Zip thread" }, entries: [entry(1, "It is an archive [1].")], has_next_page: true, next_cursor: 50 }
+        : { entries: [entry(2, "Second")], has_next_page: false };
+    });
+    assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.id), ["what-is-zip-abc123"]);
+    const r = await exportSite(ctx, "what-is-zip-abc123");
+    for (const piece of ["# Zip thread", "Question 1", "It is an archive [^1].", "[^1]: [P](https://ex.com/p)", "Question 2", "Second"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
+    const fallback = siteCtx("perplexity", url => url.pathname === "/rest/perplexity_ask/graphql"
+      ? { data: { viewer: { recentGroup: { items: { edges: [{ node: { title: "From library", object: { slug: "s-1", updatedAt: "2026-01-02T00:00:00Z" } } }] } } } } } : [500, {}]);
+    assert.deepStrictEqual((await core.listConversations(fallback.ctx)).map(c => c.title), ["From library"]);
+  });
+
+  await test("a site that answers in another shape is reported, not exported empty", async () => {
+    for (const key of ["claude", "deepseek", "grok", "xgrok", "qwen", "mistral", "perplexity"]) {
+      const { ctx } = siteCtx(key, () => ({ unexpected: true }), { cookie: "lastActiveOrg=o; ct0=c", storage: { userToken: "t" } });
+      await assert.rejects(core.loadConversation(ctx, "abc"), Error, key);
+    }
+  });
+
+  console.log("CSV, table of contents, file names");
+  await test("CSV: one row per message, quoted, formulas neutralised", () => {
+    const doc = render.buildDocument(conv([user('=HYPERLINK("x") , "quoted"'), bot("line1\nline2")]), { t, report: emptyReport, includeSteps: false });
+    const csv = render.toCsv(doc, { t });
+    assert.ok(csv.startsWith("\ufeff\"index\",\"role\""), csv);
+    assert.ok(csv.includes(`"'=HYPERLINK(""x"") , ""quoted"""`) && csv.includes('"line1\nline2"'), csv);
+    assert.strictEqual(csv.split("\r\n").filter(Boolean).length, 3);
+  });
+  await test("table of contents: prompts linked in Markdown, HTML, print; listed in TXT and Word", async () => {
+    const doc = render.buildDocument(conv([user("First [question]"), bot("a"), user("Second"), bot("b")]), { t, report: emptyReport, includeSteps: false });
+    const md = render.toMarkdown(doc, { t, toc: true });
+    assert.ok(md.includes("## Contents") && md.includes("1. [First \\[question\\]](#msg-0)") && md.includes("2. [Second](#msg-2)") && md.includes('<a id="msg-2"></a>'), md);
+    const html = render.toHtml(doc, { t, toc: true });
+    assert.ok(html.includes('<a href="#msg-2">Second</a>') && html.includes('<article class="msg user" id="msg-2">'));
+    const print = render.toPrintHtml([{ doc }, { doc }], { t, toc: true });
+    assert.ok(print.includes('href="#msg-1-2"') && print.includes('id="msg-1-2"'));
+    assert.ok(render.toText(doc, { t, toc: true }).includes("Contents:\n1. First [question]\n2. Second"));
+    const withToc = await docx.build([{ doc }], { t, toc: true }), without = await docx.build([{ doc }], { t });
+    assert.ok(withToc.length > without.length);
+    for (const plain of [render.toMarkdown(doc, { t }), render.toHtml(doc, { t })]) assert.ok(!plain.includes("msg-0") && !plain.includes("Contents"));
+  });
+  await test("file names: default, pattern, unsafe characters, short IDs", () => {
+    const values = { title: "A/B: test?", date: "2026-03-04", site: "grok", id: "0123456789-abc" };
+    assert.strictEqual(core.fileName("", values), "A_B_ test_-01234567");
+    assert.strictEqual(core.fileName("{date} {site} {title}", values), "2026-03-04 grok A_B_ test_");
+    assert.strictEqual(core.fileName("../{id}", values), "__01234567");
+    assert.strictEqual(core.shortId("1800000000000000001"), "00000001");
+    assert.strictEqual(core.shortId("what-is-zip-abc123"), "p-abc123");
+  });
+
   console.log("translations / UI");
   await test("sites: only AI Mode and Antigravity web addresses are recognized", () => {
     assert.strictEqual(sites.kindOf("https://www.google.com/search?udm=50&q=x"), "aimode");
@@ -379,7 +588,7 @@ print("ok")`, file]).toString();
 
   await test("every key used in code exists in both languages", () => {
     const keys = new Set();
-    for (const file of ["src/exporter.js", "src/sites.js", "src/core.js", "src/render.js", "src/docx.js", "src/background.js", "src/page-button.js", "sidepanel.js", "print.js"]) {
+    for (const file of ["src/exporter.js", "src/sites.js", "src/core.js", "src/providers.js", "src/render.js", "src/docx.js", "src/background.js", "src/page-button.js", "sidepanel.js", "print.js"]) {
       for (const m of fs.readFileSync(path.join(root, file), "utf8").matchAll(/\bt\(\s*"(\w+)"|t\(\s*[^"')]*\?\s*"(\w+)"\s*:\s*"(\w+)"/g)) [m[1], m[2], m[3]].filter(Boolean).forEach(k => keys.add(k));
       for (const m of fs.readFileSync(path.join(root, file), "utf8").matchAll(/"((?:err|status|render|pick|tab)[A-Z]\w*)"/g)) keys.add(m[1]);
     }
@@ -412,7 +621,9 @@ print("ok")`, file]).toString();
   await test("manifest: description ≤132, minimal permissions, files exist", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
     assert.deepStrictEqual([...manifest.permissions].sort(), ["contextMenus", "scripting", "sidePanel", "storage"]);
-    assert.deepStrictEqual(manifest.host_permissions, ["https://chatgpt.com/*", "https://www.google.com/*", "https://antigravity.google.com/*", "https://antigravity.static.usercontent.goog/*"], "supported sites only");
+    assert.deepStrictEqual(manifest.host_permissions, ["https://chatgpt.com/*", "https://www.google.com/*", "https://antigravity.google.com/*", "https://antigravity.static.usercontent.goog/*",
+      "https://gemini.google.com/*", "https://claude.ai/*", "https://chat.deepseek.com/*", "https://grok.com/*", "https://x.com/*", "https://chat.qwen.ai/*", "https://chat.mistral.ai/*", "https://www.perplexity.ai/*"], "supported sites only");
+    for (const provider of providers.all) for (const origin of provider.origins) assert.ok(manifest.host_permissions.includes(`${origin}/*`), origin);
     assert.deepStrictEqual(manifest.content_scripts.map(c => c.matches), [["https://chatgpt.com/*"]]);
     for (const c of manifest.content_scripts) for (const js of c.js) assert.ok(fs.existsSync(path.join(root, js)), js);
     assert.ok(manifest.side_panel.default_path === "sidepanel.html" && fs.existsSync(path.join(root, manifest.background.service_worker)));
@@ -424,7 +635,7 @@ print("ok")`, file]).toString();
   await test("side panel fields match the names sidepanel.js expects", () => {
     const html = fs.readFileSync(path.join(root, "sidepanel.html"), "utf8");
     const js = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
-    for (const name of ["scope", "formats", "attachments", "textMode", "steps"]) assert.ok(html.includes(`name="${name}"`), name);
+    for (const name of ["scope", "formats", "attachments", "textMode", "steps", "toc", "fileName"]) assert.ok(html.includes(`name="${name}"`), name);
     for (const m of js.matchAll(/\$\("#([\w-]+)"\)/g)) assert.ok(html.includes(`id="${m[1]}"`), `#${m[1]} missing from sidepanel.html`);
   });
 

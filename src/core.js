@@ -2,10 +2,20 @@
 (() => {
   const ns = globalThis.__csi ||= {};
   const encoder = new TextEncoder();
-  const FORMATS = ["md", "html", "txt", "json", "docx", "pdf"];
+  const FORMATS = ["md", "html", "txt", "json", "csv", "docx", "pdf"];
 
   const clean = (name, fallback = "file") => String(name || fallback)
     .replace(/[\x00-\x1f<>:"/\\|?*]/g, "_").replace(/^\.+/, "_").replace(/[. ]+$/, "").slice(0, 150) || fallback;
+
+  // UUIDs are cut at the start. Numeric IDs begin with the time and slugs with the title, so their end tells chats apart.
+  const shortId = id => !/^\d+$/.test(id) && /^[a-f0-9]{8}/i.test(id) ? String(id).slice(0, 8) : String(id).slice(-8);
+
+  // File name from the user's pattern; {title}, {date}, {site} and {id} are filled in.
+  function fileName(pattern, { title, date, site, id }) {
+    const values = { title: title || "chat", date, site, id: shortId(id) };
+    const name = String(pattern || "").trim().replace(/\{(title|date|site|id)\}/g, (_, key) => values[key]);
+    return clean(name || `${clean(values.title, "chat").slice(0, 120)}-${values.id}`, "chat");
+  }
 
   const sleepFor = (ms, signal) => new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
@@ -34,10 +44,11 @@
         return response;
       }
     }
-    async function api(path) {
+    async function api(path, { method, body, headers } = {}) {
       const url = new URL(path, origin);
       if (url.origin !== origin) throw new Error("API request must stay on the same origin");
-      return request(url, { credentials: "same-origin", headers: token ? { Authorization: `Bearer ${token}` } : {} }, 60000);
+      return request(url, { credentials: "same-origin", headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+        ...(method ? { method } : {}), ...(body !== undefined ? { body } : {}) }, 60000);
     }
     async function external(href) {
       const url = new URL(href, origin);
@@ -125,7 +136,8 @@
 
   // Regular chats are read from /conversation, shared links from the /share endpoint.
   // A share response may be a flat message list (linear_conversation); it is turned into a chain.
-  async function loadConversation(ctx, id, { share = false } = {}) {
+  async function loadConversation(ctx, id, { share = false, url } = {}) {
+    if (ctx.provider) return ctx.provider.load(ctx, id, { url });
     const data = await (await ctx.client.api(`/backend-api/${share ? "share" : "conversation"}/${encodeURIComponent(id)}`)).json();
     if (data?.mapping && typeof data.mapping === "object") return data;
     if (Array.isArray(data?.linear_conversation)) {
@@ -150,7 +162,7 @@
   async function exportConversation({ id, ctx, opts, prefix = "", conversation }) {
     const { render } = ns;
     const { t, signal } = ctx;
-    conversation ||= await loadConversation(ctx, id, { share: opts.share });
+    conversation ||= await loadConversation(ctx, id, { share: opts.share, url: opts.url });
     if (!conversation.mapping || typeof conversation.mapping !== "object") throw new Error(t("errFormatChanged"));
     const onlyIds = Array.isArray(opts.messageIds) && opts.messageIds.length ? new Set(opts.messageIds) : null;
     // A transcript captured from a page (sites.js) has no downloadable attachments; its text is never scanned for IDs.
@@ -203,14 +215,15 @@
     // In bulk mode every page uses the shared sidebar (assets/chats.js); a single chat lists only itself.
     const depth = prefix.split("/").filter(Boolean).length;
     const layout = opts.sidebar === "multi" ? { mode: "multi", root: "../".repeat(depth), current: `${prefix}conversation.html` } : { mode: "single" };
-    const renderCtx = { t, exportedAt, lang: ctx.lang, layout, obsidian: opts.obsidian };
+    const renderCtx = { t, exportedAt, lang: ctx.lang, layout, obsidian: opts.obsidian, toc: opts.toc };
     const outputs = {
       json: () => JSON.stringify(conversation, null, 2),
       md: () => render.toMarkdown(doc, renderCtx),
       html: () => render.toHtml(doc, renderCtx),
-      txt: () => render.toText(doc, renderCtx)
+      txt: () => render.toText(doc, renderCtx),
+      csv: () => render.toCsv(doc, renderCtx)
     };
-    for (const format of ["md", "html", "txt", "json"]) {
+    for (const format of ["md", "html", "txt", "json", "csv"]) {
       if (!opts.formats.includes(format)) continue;
       // In Obsidian mode the note is named after the chat title.
       const name = format === "md" && opts.obsidian ? `${clean(title, "chat")}.md` : `conversation.${format}`;
@@ -221,7 +234,7 @@
     if (opts.formats.includes("docx")) {
       ctx.status(t("statusWord"), null);
       result.names.docx = "conversation.docx";
-      result.docx = await ns.docx.build([{ doc, images: binary }], { t });
+      result.docx = await ns.docx.build([{ doc, images: binary }], { t, toc: opts.toc });
       put("conversation.docx", result.docx);
     }
     if (opts.formats.includes("pdf")) result.print = { doc, images: binary };
@@ -232,10 +245,10 @@
   }
 
   // For message selection in the side panel: a short list of the open chat's visible messages.
-  async function listMessages(ctx, id, { share = false } = {}) {
-    const conversation = await loadConversation(ctx, id, { share });
+  async function listMessages(ctx, id, { share = false, url } = {}) {
+    const conversation = await loadConversation(ctx, id, { share, url });
     const doc = ns.render.buildDocument(conversation, { t: ctx.t, report: { attachments: [] }, includeSteps: false, id });
-    return { title: doc.title, items: ns.render.messageSummaries(doc) };
+    return { title: doc.title, assistant: conversation.source?.assistant, items: ns.render.messageSummaries(doc) };
   }
 
   const isoDate = value => typeof value === "number" ? new Date(value * 1000).toISOString() : String(value || "");
@@ -279,6 +292,10 @@
 
   // Returns: [{ id, title, update_time (ISO), archived, project?, gpt? }]
   async function listConversations(ctx, { includeArchived = true, includeProjects = true } = {}) {
+    if (ctx.provider) {
+      return (await ctx.provider.list(ctx)).map(item => ({ ...item, archived: false, gpt: false }))
+        .sort((a, b) => String(b.update_time).localeCompare(String(a.update_time)));
+    }
     const found = new Map();
     const add = (item, extra = {}) => {
       if (!item?.id) return;
@@ -309,7 +326,7 @@
     })).sort((a, b) => String(b.update_time).localeCompare(String(a.update_time)));
   }
 
-  const api = { clean, createClient, scanAttachments, loadConversation, exportConversation, listMessages, listConversations, FORMATS, pool, sleepFor };
+  const api = { clean, createClient, scanAttachments, loadConversation, exportConversation, listMessages, listConversations, fileName, shortId, FORMATS, pool, sleepFor };
   ns.core = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

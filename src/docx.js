@@ -29,7 +29,7 @@
 
   // Builds a Word package for one or more documents.
   // items: [{ doc, images: Map(archive path → Uint8Array) }]
-  async function build(items, { t }) {
+  async function build(items, { t, toc = false }) {
     const rels = [];
     const media = [];
     let drawingId = 0;
@@ -136,6 +136,14 @@
       const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`].filter(Boolean).join(" · ");
       bodyParts.push(para(textRuns(doc.title), `<w:pStyle w:val="Title"/>${docIndex ? '<w:pageBreakBefore/>' : ""}`));
       if (meta) bodyParts.push(para(textRuns(meta), '<w:pStyle w:val="Muted"/>'));
+      const prompts = toc ? doc.messages.filter(m => m.role === "user") : [];
+      if (prompts.length) {
+        bodyParts.push(para(textRuns(t("renderContents")), '<w:pStyle w:val="Heading3"/>'));
+        prompts.forEach((m, i) => {
+          const line = String(m.blocks.find(b => b.type === "text" || b.type === "code")?.text || "").replace(/\u0002F\d+\u0002/g, "").replace(/\s+/g, " ").trim();
+          bodyParts.push(para(textRuns(`${i + 1}.\t${line.length > 90 ? `${line.slice(0, 89)}…` : line || m.label}`), `<w:pStyle w:val="Small"/>${indent(1)}`));
+        });
+      }
       for (const message of doc.messages) {
         const extra = [message.time, message.model].filter(Boolean).join(" · ");
         const speaker = message.role === "user" ? "SpeakerUser" : message.role === "step" ? "SpeakerStep" : "Speaker";

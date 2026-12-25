@@ -3,7 +3,7 @@
     "message": "Chat-Downloader für KI"
   },
   "extDescription": {
-    "message": "Chats aus ChatGPT, Google AI Mode und Antigravity als PDF, Word, Markdown, HTML oder JSON speichern. Alles bleibt lokal."
+    "message": "Chats aus ChatGPT, Claude, Gemini, Grok, DeepSeek u. a. als PDF, Word, Markdown usw. speichern. Alles bleibt lokal."
   },
   "actionTitle": {
     "message": "Chat-Downloader für KI"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com – kein gespeicherter Chat geöffnet"
   },
   "tabOther": {
-    "message": "Diese Seite wird nicht unterstützt (ChatGPT, Google AI Mode, Antigravity)"
+    "message": "Diese Seite wird nicht unterstützt (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity …)"
   },
   "pickLoading": {
     "message": "Chats werden geladen…"
@@ -145,19 +145,19 @@
     "message": "Alles läuft in deinem Browser; es werden keine Daten an Dritte gesendet."
   },
   "footerDisclaimer": {
-    "message": "Nicht mit OpenAI oder Google verbunden. ChatGPT ist eine Marke von OpenAI; Google und Antigravity sind Marken von Google."
+    "message": "Keine Verbindung zu den Betreibern dieser Websites. Produktnamen sind Marken ihrer Inhaber."
   },
   "errOpenChat": {
-    "message": "Öffne zuerst die Unterhaltung, die du herunterladen möchtest (chatgpt.com, Google AI Mode oder Antigravity)."
+    "message": "Öffne zuerst auf einer unterstützten Website die Unterhaltung, die du herunterladen möchtest."
   },
   "errWrongSite": {
-    "message": "Öffne für diese Option einen chatgpt.com-Tab."
+    "message": "Öffne für diese Option einen Tab von ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral oder Perplexity."
   },
   "errNoFormat": {
     "message": "Wähle mindestens ein Format aus."
   },
   "errNoChat": {
-    "message": "Öffne einen gespeicherten Chat; seine Adresse muss /c/ enthalten."
+    "message": "Öffne zuerst einen gespeicherten Chat."
   },
   "errInternal": {
     "message": "Die Erweiterungsdateien konnten nicht geladen werden; lade die Seite neu und versuche es erneut."
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.*: Abschrift der Unterhaltung, wie sie auf der Seite angezeigt wird. Die JSON-Datei enthält den von der Seite gelesenen Text, keine Serverdaten.\n\nDateianhänge werden nicht heruntergeladen, eingeklappte Denk- und Werkzeugschritte fehlen. Ändert sich die Website, kann Inhalt fehlen; bitte mit dem Chat vergleichen.\n"
+  },
+  "errSignIn": {
+    "message": "Keine $P1$-Sitzung gefunden; melde dich an und lade die Seite neu.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$ – kein gespeicherter Chat geöffnet",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Gemini-Chat"
+  },
+  "providerNote": {
+    "message": "$P1$-Chats werden mit deiner eigenen Sitzung über die inoffizielle Schnittstelle der Website gelesen. Angehängte Dateien werden nicht heruntergeladen; ihre Namen und, falls verfügbar, ihr Text sind enthalten.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json: Die von $P1$ gelesenen Daten in einer einheitlichen Chatstruktur (die Rohantwort steht unter „raw“).\nconversation.md / .html / .txt / .csv / .docx: Lesbare Fassung des gewählten Zweigs.\n\nDiese Erweiterung nutzt die inoffizielle interne Schnittstelle der Website; ändert sich die Website, kann Inhalt fehlen. Bitte mit dem Chat vergleichen. Angehängte Dateien werden nicht heruntergeladen.\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "Inhalt"
+  },
+  "tocOption": {
+    "message": "Inhaltsverzeichnis hinzufügen"
+  },
+  "tocOptionHint": {
+    "message": "Listet deine Fragen am Anfang des Dokuments auf (Markdown, HTML, TXT, PDF, Word)."
+  },
+  "fileNameOption": {
+    "message": "Dateiname"
+  },
+  "fileNameOptionHint": {
+    "message": "Muster für einen einzelnen Chat: title, date, site und id in geschweiften Klammern. Leer: Titel und ID."
   }
 }

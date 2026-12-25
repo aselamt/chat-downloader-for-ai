@@ -1,12 +1,12 @@
 // Português (Brasil)
 module.exports = {
   extName: "Baixador de conversas de IA",
-  extDescription: "Salve chats do ChatGPT, Google AI Mode e Antigravity em PDF, Word, Markdown, HTML ou JSON. Os dados ficam no dispositivo.",
+  extDescription: "Salve chats do ChatGPT, Claude, Gemini, Grok, DeepSeek e outros em PDF, Word, Markdown etc. Seus dados ficam no aparelho.",
   actionTitle: "Baixador de conversas de IA",
   commandDescription: "Abrir o painel do baixador",
   tabChat: "Conversa aberta",
   tabSite: "chatgpt.com — nenhuma conversa salva aberta",
-  tabOther: "Esta página não é compatível (ChatGPT, Google AI Mode, Antigravity)",
+  tabOther: "Esta página não é compatível (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)",
   pickLoading: "Carregando conversas…",
   pickReload: "Recarregar lista",
   pickCurrent: "Aberta",
@@ -44,11 +44,11 @@ module.exports = {
   bulkNote: "Todas as conversas são exportadas sem anexos (só imagens se a galeria estiver ativada). Pode levar alguns minutos, dependendo da quantidade.",
   downloadButton: "Baixar",
   footerLocal: "Tudo roda no seu navegador; nenhum dado é enviado a terceiros.",
-  footerDisclaimer: "Sem vínculo com a OpenAI ou o Google. ChatGPT é marca da OpenAI; Google e Antigravity são marcas do Google.",
-  errOpenChat: "Abra primeiro a conversa que deseja baixar (chatgpt.com, Google AI Mode ou Antigravity).",
-  errWrongSite: "Abra uma aba do chatgpt.com para usar esta opção.",
+  footerDisclaimer: "Sem vínculo com os donos desses sites. Os nomes de produtos são marcas de seus respectivos donos.",
+  errOpenChat: "Primeiro abra, em um site compatível, a conversa que deseja baixar.",
+  errWrongSite: "Abra uma aba do ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral ou Perplexity para usar esta opção.",
   errNoFormat: "Selecione pelo menos um formato.",
-  errNoChat: "Abra uma conversa salva; o endereço deve conter /c/.",
+  errNoChat: "Primeiro abra um chat salvo.",
   errInternal: "Não foi possível carregar os arquivos da extensão; recarregue a página e tente de novo.",
   errRunning: "Já há um download em andamento nesta aba.",
   errSession: "Não foi possível obter a sessão",
@@ -165,5 +165,17 @@ module.exports = {
   errTranscriptIncomplete: "Não foi possível carregar todas as mensagens antigas; role até o início do chat e tente de novo. Mantenha a aba em primeiro plano durante o download.",
   errStaleMessages: "O chat aberto mudou e a lista de mensagens foi recarregada. Confira a seleção e baixe de novo.",
   statusReading: "Lendo o chat da página… Chats longos podem rolar sozinhos.",
-  readmeTranscript: "conversation.*: transcrição da conversa como aparece na página. O arquivo JSON contém o texto lido da página, não dados do servidor.\n\nAnexos não são baixados e etapas recolhidas de raciocínio e ferramentas ficam de fora. Se o site mudar, pode faltar conteúdo; compare com o chat.\n"
+  readmeTranscript: "conversation.*: transcrição da conversa como aparece na página. O arquivo JSON contém o texto lido da página, não dados do servidor.\n\nAnexos não são baixados e etapas recolhidas de raciocínio e ferramentas ficam de fora. Se o site mudar, pode faltar conteúdo; compare com o chat.\n",
+
+  // v4
+  errSignIn: "Nenhuma sessão do {1} encontrada; entre na conta e recarregue a página.",
+  tabProviderHome: "{1} — nenhum chat salvo aberto",
+  tabGemini: "Chat do Gemini",
+  providerNote: "Os chats do {1} são lidos com a sua própria sessão pela interface não oficial do site. Os arquivos anexados não são baixados; os nomes e, quando disponível, o texto são incluídos.",
+  readmeProvider: "conversation.json: os dados lidos do {1}, em uma estrutura comum de chat (a resposta bruta fica em “raw”).\nconversation.md / .html / .txt / .csv / .docx: versão legível do ramo selecionado.\n\nEsta extensão usa a interface interna não oficial do site; se o site mudar, parte do conteúdo pode faltar. Compare com o chat. Os arquivos anexados não são baixados.\n",
+  renderContents: "Sumário",
+  tocOption: "Adicionar um sumário",
+  tocOptionHint: "Lista suas perguntas no início do documento (Markdown, HTML, TXT, PDF, Word).",
+  fileNameOption: "Nome do arquivo",
+  fileNameOptionHint: "Padrão para um único chat: title, date, site e id entre chaves. Vazio: título e ID."
 };

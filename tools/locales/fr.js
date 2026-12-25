@@ -1,12 +1,12 @@
 // Français
 module.exports = {
   extName: "Téléchargeur de discussions IA",
-  extDescription: "Enregistrez vos chats ChatGPT, Google AI Mode et Antigravity en PDF, Word, Markdown, HTML ou JSON. Tout reste en local.",
+  extDescription: "Enregistrez vos chats ChatGPT, Claude, Gemini, Grok, DeepSeek, etc. en PDF, Word, Markdown… Tout reste en local.",
   actionTitle: "Téléchargeur de discussions IA",
   commandDescription: "Ouvrir le panneau du téléchargeur",
   tabChat: "Discussion ouverte",
   tabSite: "chatgpt.com — aucune discussion enregistrée ouverte",
-  tabOther: "Cette page n'est pas prise en charge (ChatGPT, Google AI Mode, Antigravity)",
+  tabOther: "Cette page n'est pas prise en charge (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)",
   pickLoading: "Chargement des discussions…",
   pickReload: "Recharger la liste",
   pickCurrent: "Ouverte",
@@ -44,11 +44,11 @@ module.exports = {
   bulkNote: "Toutes les discussions sont exportées sans pièces jointes (seulement les images si la galerie est activée). Cela peut prendre quelques minutes.",
   downloadButton: "Télécharger",
   footerLocal: "Tout s'exécute dans votre navigateur ; aucune donnée n'est envoyée à un tiers.",
-  footerDisclaimer: "Sans lien avec OpenAI ni Google. ChatGPT est une marque d'OpenAI ; Google et Antigravity sont des marques de Google.",
-  errOpenChat: "Ouvrez d'abord la conversation à télécharger (chatgpt.com, Google AI Mode ou Antigravity).",
-  errWrongSite: "Ouvrez un onglet chatgpt.com pour utiliser cette option.",
+  footerDisclaimer: "Sans lien avec les propriétaires de ces sites. Les noms de produits sont des marques de leurs détenteurs.",
+  errOpenChat: "Ouvrez d'abord, sur un site pris en charge, la conversation à télécharger.",
+  errWrongSite: "Ouvrez un onglet ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral ou Perplexity pour utiliser cette option.",
   errNoFormat: "Sélectionnez au moins un format.",
-  errNoChat: "Ouvrez une discussion enregistrée ; son adresse doit contenir /c/.",
+  errNoChat: "Ouvrez d'abord une discussion enregistrée.",
   errInternal: "Les fichiers de l'extension n'ont pas pu être chargés ; rechargez la page et réessayez.",
   errRunning: "Un téléchargement est déjà en cours dans cet onglet.",
   errSession: "Impossible d'obtenir la session",
@@ -165,5 +165,17 @@ module.exports = {
   errTranscriptIncomplete: "Les anciens messages n'ont pas tous pu être chargés ; remontez au début du chat et réessayez. Gardez l'onglet au premier plan pendant le téléchargement.",
   errStaleMessages: "Le chat ouvert a changé, la liste des messages a été rechargée. Vérifiez la sélection puis relancez le téléchargement.",
   statusReading: "Lecture du chat sur la page… Les longs chats peuvent défiler tout seuls.",
-  readmeTranscript: "conversation.* : transcription de la conversation telle qu'affichée sur la page. Le fichier JSON contient le texte lu sur la page, pas les données du serveur.\n\nLes pièces jointes ne sont pas téléchargées et les étapes de raisonnement et d'outils repliées sont omises. Si le site change, du contenu peut manquer ; comparez avec le chat.\n"
+  readmeTranscript: "conversation.* : transcription de la conversation telle qu'affichée sur la page. Le fichier JSON contient le texte lu sur la page, pas les données du serveur.\n\nLes pièces jointes ne sont pas téléchargées et les étapes de raisonnement et d'outils repliées sont omises. Si le site change, du contenu peut manquer ; comparez avec le chat.\n",
+
+  // v4
+  errSignIn: "Aucune session {1} trouvée ; connectez-vous et rechargez la page.",
+  tabProviderHome: "{1} — aucune discussion enregistrée ouverte",
+  tabGemini: "Discussion Gemini",
+  providerNote: "Les discussions {1} sont lues avec votre propre session via l'interface non officielle du site. Les fichiers joints ne sont pas téléchargés ; leurs noms et, si possible, leur texte sont inclus.",
+  readmeProvider: "conversation.json : les données lues depuis {1}, dans une structure de discussion commune (la réponse brute est sous « raw »).\nconversation.md / .html / .txt / .csv / .docx : version lisible de la branche sélectionnée.\n\nCette extension utilise l'interface interne non officielle du site ; si le site change, du contenu peut manquer. Comparez avec la discussion. Les fichiers joints ne sont pas téléchargés.\n",
+  renderContents: "Sommaire",
+  tocOption: "Ajouter un sommaire",
+  tocOptionHint: "Liste vos questions au début du document (Markdown, HTML, TXT, PDF, Word).",
+  fileNameOption: "Nom du fichier",
+  fileNameOptionHint: "Modèle pour une discussion : title, date, site et id entre accolades. Vide : titre et identifiant."
 };

@@ -3,7 +3,7 @@
     "message": "Yapay Zekâ Sohbet İndirici"
   },
   "extDescription": {
-    "message": "ChatGPT, Google AI Mode ve Antigravity sohbetlerini PDF, Word, Markdown, HTML veya JSON olarak kaydet. Veri cihazından çıkmaz."
+    "message": "ChatGPT, Claude, Gemini, Grok, DeepSeek ve daha fazlasındaki sohbetleri PDF, Word, Markdown vb. kaydet. Veri cihazında kalır."
   },
   "actionTitle": {
     "message": "Yapay Zekâ Sohbet İndirici"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com — kayıtlı bir sohbet açık değil"
   },
   "tabOther": {
-    "message": "Desteklenen bir sayfada değilsin (ChatGPT, Google AI Mode, Antigravity)"
+    "message": "Desteklenen bir sayfada değilsin (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)"
   },
   "pickLoading": {
     "message": "Sohbetler yükleniyor…"
@@ -145,19 +145,19 @@
     "message": "Her şey tarayıcında çalışır; veri üçüncü bir tarafa gönderilmez."
   },
   "footerDisclaimer": {
-    "message": "OpenAI veya Google ile bağlantılı değildir. ChatGPT, OpenAI'nin; Google ve Antigravity, Google'ın ticari markalarıdır."
+    "message": "Bu sitelerin hiçbirinin sahibiyle bağlantılı değildir. Ürün adları sahiplerinin ticari markalarıdır."
   },
   "errOpenChat": {
-    "message": "Önce indirmek istediğin konuşmayı aç (chatgpt.com, Google AI Mode veya Antigravity)."
+    "message": "Önce indirmek istediğin konuşmayı desteklenen bir sitede aç."
   },
   "errWrongSite": {
-    "message": "Bu özellik için chatgpt.com sekmesinde olmalısın."
+    "message": "Bu özellik için ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral veya Perplexity sekmesinde olmalısın."
   },
   "errNoFormat": {
     "message": "En az bir biçim seç."
   },
   "errNoChat": {
-    "message": "Kaydedilmiş bir sohbet aç; adresinde /c/ bulunmalı."
+    "message": "Önce kaydedilmiş bir sohbet aç."
   },
   "errInternal": {
     "message": "Eklenti dosyaları yüklenemedi; sayfayı yenileyip tekrar dene."
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.*: Sayfada görünen konuşmanın dökümü. JSON dosyası sunucu verisi değil, sayfadan okunan metindir.\n\nDosya ekleri indirilmez; kapalı akıl yürütme ve araç adımları dahil edilmez. Site yapısı değişirse bazı içerik eksik kalabilir; sohbetle karşılaştırın.\n"
+  },
+  "errSignIn": {
+    "message": "$P1$ oturumu bulunamadı; giriş yapıp sayfayı yenile.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$ — kayıtlı bir sohbet açık değil",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Gemini sohbeti"
+  },
+  "providerNote": {
+    "message": "$P1$ sohbetleri sitenin kendi oturumunla, resmî olmayan arayüzünden okunur. Ek dosyalar indirilmez; adları ve alınabiliyorsa metinleri yazılır.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json: $P1$ sunucusundan okunan veri, ortak sohbet yapısında (ham yanıt “raw” alanında).\nconversation.md / .html / .txt / .csv / .docx: Seçili dalın okunabilir hâli.\n\nBu eklenti sitenin resmî olmayan dahili arayüzünü kullanır; site değişirse bazı içerik eksik kalabilir. Sohbetle karşılaştırın. Ek dosyalar indirilmez.\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "İçindekiler"
+  },
+  "tocOption": {
+    "message": "İçindekiler ekle"
+  },
+  "tocOptionHint": {
+    "message": "Sorularının listesini belgenin başına koyar (Markdown, HTML, TXT, PDF, Word)."
+  },
+  "fileNameOption": {
+    "message": "Dosya adı"
+  },
+  "fileNameOptionHint": {
+    "message": "Tek sohbet için kalıp: süslü ayraç içinde title, date, site, id. Boş bırakılırsa başlık ve kimlik kullanılır."
   }
 }

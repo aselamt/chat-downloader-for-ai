@@ -1,11 +1,12 @@
 // Background: side panel behavior, keyboard shortcut, context menu, the on-page "Download" button and the PDF print tab.
-importScripts("sites.js");
-const { sites } = globalThis.__csi;
+importScripts("sites.js", "providers.js");
+const { sites, providers } = globalThis.__csi;
 const t = key => chrome.i18n.getMessage(key) || key;
-const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/core.js", "src/exporter.js"];
+const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/core.js", "src/exporter.js"];
 const CHAT_LINK = /^https:\/\/chatgpt\.com\/(?:g\/[^/]+\/)?c\/([a-f0-9-]{36})(?:[/?#]|$)/i;
-const DEFAULTS = { formats: ["md", "html"], attachments: true, textMode: "1", steps: false, obsidian: false, gallery: false };
-const SITE_PAGES = ["https://www.google.com/search?*udm=50*", "https://antigravity.google.com/*"];
+const DEFAULTS = { formats: ["md", "html"], attachments: true, textMode: "1", steps: false, obsidian: false, gallery: false, toc: false, fileName: "" };
+const SITE_PAGES = ["https://www.google.com/search?*udm=50*", "https://antigravity.google.com/*", "https://gemini.google.com/*", "https://x.com/i/grok*",
+  ...providers.all.filter(provider => !provider.matches).flatMap(provider => provider.origins.map(origin => `${origin}/*`))];
 const prints = new Map(); // id → print HTML (print.html reads it once)
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
@@ -36,7 +37,8 @@ async function quickExport(tab, conversationId = null) {
       }
     }
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: FILES });
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: opts => globalThis.chatGPTExporter(opts), args: [options] });
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: opts => globalThis.chatGPTExporter(opts), args: [options] });
+    if (result?.error) await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: message => alert(message), args: [result.error] });
   } catch (error) {
     console.warn("Chat Downloader for AI:", error.message);
   }

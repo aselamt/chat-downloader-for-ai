@@ -1,12 +1,12 @@
 // Deutsch
 module.exports = {
   extName: "Chat-Downloader für KI",
-  extDescription: "Chats aus ChatGPT, Google AI Mode und Antigravity als PDF, Word, Markdown, HTML oder JSON speichern. Alles bleibt lokal.",
+  extDescription: "Chats aus ChatGPT, Claude, Gemini, Grok, DeepSeek u. a. als PDF, Word, Markdown usw. speichern. Alles bleibt lokal.",
   actionTitle: "Chat-Downloader für KI",
   commandDescription: "Chat-Downloader-Seitenleiste öffnen",
   tabChat: "Geöffneter Chat",
   tabSite: "chatgpt.com – kein gespeicherter Chat geöffnet",
-  tabOther: "Diese Seite wird nicht unterstützt (ChatGPT, Google AI Mode, Antigravity)",
+  tabOther: "Diese Seite wird nicht unterstützt (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity …)",
   pickLoading: "Chats werden geladen…",
   pickReload: "Liste neu laden",
   pickCurrent: "Offen",
@@ -44,11 +44,11 @@ module.exports = {
   bulkNote: "Alle Chats werden ohne Anhänge exportiert (mit Galerie nur die Bilder). Je nach Anzahl der Chats kann das einige Minuten dauern.",
   downloadButton: "Herunterladen",
   footerLocal: "Alles läuft in deinem Browser; es werden keine Daten an Dritte gesendet.",
-  footerDisclaimer: "Nicht mit OpenAI oder Google verbunden. ChatGPT ist eine Marke von OpenAI; Google und Antigravity sind Marken von Google.",
-  errOpenChat: "Öffne zuerst die Unterhaltung, die du herunterladen möchtest (chatgpt.com, Google AI Mode oder Antigravity).",
-  errWrongSite: "Öffne für diese Option einen chatgpt.com-Tab.",
+  footerDisclaimer: "Keine Verbindung zu den Betreibern dieser Websites. Produktnamen sind Marken ihrer Inhaber.",
+  errOpenChat: "Öffne zuerst auf einer unterstützten Website die Unterhaltung, die du herunterladen möchtest.",
+  errWrongSite: "Öffne für diese Option einen Tab von ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral oder Perplexity.",
   errNoFormat: "Wähle mindestens ein Format aus.",
-  errNoChat: "Öffne einen gespeicherten Chat; seine Adresse muss /c/ enthalten.",
+  errNoChat: "Öffne zuerst einen gespeicherten Chat.",
   errInternal: "Die Erweiterungsdateien konnten nicht geladen werden; lade die Seite neu und versuche es erneut.",
   errRunning: "In diesem Tab läuft bereits ein Download.",
   errSession: "Sitzung konnte nicht abgerufen werden",
@@ -165,5 +165,17 @@ module.exports = {
   errTranscriptIncomplete: "Nicht alle älteren Nachrichten konnten geladen werden; scrolle zum Anfang des Chats und versuche es erneut. Lass den Tab währenddessen im Vordergrund.",
   errStaleMessages: "Der offene Chat hat gewechselt, die Nachrichtenliste wurde neu geladen. Prüfe die Auswahl und lade erneut herunter.",
   statusReading: "Chat wird von der Seite gelesen… Lange Chats scrollen dabei selbstständig.",
-  readmeTranscript: "conversation.*: Abschrift der Unterhaltung, wie sie auf der Seite angezeigt wird. Die JSON-Datei enthält den von der Seite gelesenen Text, keine Serverdaten.\n\nDateianhänge werden nicht heruntergeladen, eingeklappte Denk- und Werkzeugschritte fehlen. Ändert sich die Website, kann Inhalt fehlen; bitte mit dem Chat vergleichen.\n"
+  readmeTranscript: "conversation.*: Abschrift der Unterhaltung, wie sie auf der Seite angezeigt wird. Die JSON-Datei enthält den von der Seite gelesenen Text, keine Serverdaten.\n\nDateianhänge werden nicht heruntergeladen, eingeklappte Denk- und Werkzeugschritte fehlen. Ändert sich die Website, kann Inhalt fehlen; bitte mit dem Chat vergleichen.\n",
+
+  // v4
+  errSignIn: "Keine {1}-Sitzung gefunden; melde dich an und lade die Seite neu.",
+  tabProviderHome: "{1} – kein gespeicherter Chat geöffnet",
+  tabGemini: "Gemini-Chat",
+  providerNote: "{1}-Chats werden mit deiner eigenen Sitzung über die inoffizielle Schnittstelle der Website gelesen. Angehängte Dateien werden nicht heruntergeladen; ihre Namen und, falls verfügbar, ihr Text sind enthalten.",
+  readmeProvider: "conversation.json: Die von {1} gelesenen Daten in einer einheitlichen Chatstruktur (die Rohantwort steht unter „raw“).\nconversation.md / .html / .txt / .csv / .docx: Lesbare Fassung des gewählten Zweigs.\n\nDiese Erweiterung nutzt die inoffizielle interne Schnittstelle der Website; ändert sich die Website, kann Inhalt fehlen. Bitte mit dem Chat vergleichen. Angehängte Dateien werden nicht heruntergeladen.\n",
+  renderContents: "Inhalt",
+  tocOption: "Inhaltsverzeichnis hinzufügen",
+  tocOptionHint: "Listet deine Fragen am Anfang des Dokuments auf (Markdown, HTML, TXT, PDF, Word).",
+  fileNameOption: "Dateiname",
+  fileNameOptionHint: "Muster für einen einzelnen Chat: title, date, site und id in geschweiften Klammern. Leer: Titel und ID."
 };

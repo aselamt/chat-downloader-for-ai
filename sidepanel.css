@@ -105,3 +105,6 @@ button.small { flex: none; padding: 6px 12px; border: 1px solid var(--line); bor
 button.small:hover { background: var(--hover); }
 .advanced { margin: 4px 0 12px; }
 .advanced summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+.field { display: block; margin-bottom: 8px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.field small { display: block; color: var(--muted); }
+.field input { width: 100%; margin-top: 6px; padding: 6px 8px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; }

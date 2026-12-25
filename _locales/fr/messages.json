@@ -3,7 +3,7 @@
     "message": "Téléchargeur de discussions IA"
   },
   "extDescription": {
-    "message": "Enregistrez vos chats ChatGPT, Google AI Mode et Antigravity en PDF, Word, Markdown, HTML ou JSON. Tout reste en local."
+    "message": "Enregistrez vos chats ChatGPT, Claude, Gemini, Grok, DeepSeek, etc. en PDF, Word, Markdown… Tout reste en local."
   },
   "actionTitle": {
     "message": "Téléchargeur de discussions IA"
@@ -18,7 +18,7 @@
     "message": "chatgpt.com — aucune discussion enregistrée ouverte"
   },
   "tabOther": {
-    "message": "Cette page n'est pas prise en charge (ChatGPT, Google AI Mode, Antigravity)"
+    "message": "Cette page n'est pas prise en charge (ChatGPT, Claude, Gemini, Grok, DeepSeek, Qwen, Mistral, Perplexity…)"
   },
   "pickLoading": {
     "message": "Chargement des discussions…"
@@ -145,19 +145,19 @@
     "message": "Tout s'exécute dans votre navigateur ; aucune donnée n'est envoyée à un tiers."
   },
   "footerDisclaimer": {
-    "message": "Sans lien avec OpenAI ni Google. ChatGPT est une marque d'OpenAI ; Google et Antigravity sont des marques de Google."
+    "message": "Sans lien avec les propriétaires de ces sites. Les noms de produits sont des marques de leurs détenteurs."
   },
   "errOpenChat": {
-    "message": "Ouvrez d'abord la conversation à télécharger (chatgpt.com, Google AI Mode ou Antigravity)."
+    "message": "Ouvrez d'abord, sur un site pris en charge, la conversation à télécharger."
   },
   "errWrongSite": {
-    "message": "Ouvrez un onglet chatgpt.com pour utiliser cette option."
+    "message": "Ouvrez un onglet ChatGPT, Claude, Grok, DeepSeek, Qwen, Mistral ou Perplexity pour utiliser cette option."
   },
   "errNoFormat": {
     "message": "Sélectionnez au moins un format."
   },
   "errNoChat": {
-    "message": "Ouvrez une discussion enregistrée ; son adresse doit contenir /c/."
+    "message": "Ouvrez d'abord une discussion enregistrée."
   },
   "errInternal": {
     "message": "Les fichiers de l'extension n'ont pas pu être chargés ; rechargez la page et réessayez."
@@ -567,5 +567,55 @@
   },
   "readmeTranscript": {
     "message": "conversation.* : transcription de la conversation telle qu'affichée sur la page. Le fichier JSON contient le texte lu sur la page, pas les données du serveur.\n\nLes pièces jointes ne sont pas téléchargées et les étapes de raisonnement et d'outils repliées sont omises. Si le site change, du contenu peut manquer ; comparez avec le chat.\n"
+  },
+  "errSignIn": {
+    "message": "Aucune session $P1$ trouvée ; connectez-vous et rechargez la page.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabProviderHome": {
+    "message": "$P1$ — aucune discussion enregistrée ouverte",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "tabGemini": {
+    "message": "Discussion Gemini"
+  },
+  "providerNote": {
+    "message": "Les discussions $P1$ sont lues avec votre propre session via l'interface non officielle du site. Les fichiers joints ne sont pas téléchargés ; leurs noms et, si possible, leur texte sont inclus.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "readmeProvider": {
+    "message": "conversation.json : les données lues depuis $P1$, dans une structure de discussion commune (la réponse brute est sous « raw »).\nconversation.md / .html / .txt / .csv / .docx : version lisible de la branche sélectionnée.\n\nCette extension utilise l'interface interne non officielle du site ; si le site change, du contenu peut manquer. Comparez avec la discussion. Les fichiers joints ne sont pas téléchargés.\n",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "renderContents": {
+    "message": "Sommaire"
+  },
+  "tocOption": {
+    "message": "Ajouter un sommaire"
+  },
+  "tocOptionHint": {
+    "message": "Liste vos questions au début du document (Markdown, HTML, TXT, PDF, Word)."
+  },
+  "fileNameOption": {
+    "message": "Nom du fichier"
+  },
+  "fileNameOptionHint": {
+    "message": "Modèle pour une discussion : title, date, site et id entre accolades. Vide : titre et identifiant."
   }
 }

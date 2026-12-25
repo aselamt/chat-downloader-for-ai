@@ -5,7 +5,16 @@
 (() => {
   const t = (key, subs) => chrome.i18n.getMessage(key, subs) || key;
   const UUID = /^[a-f0-9-]{36}$/i;
-  const MESSAGE_ID = /^[\w-]{1,80}$/;
+  const MESSAGE_ID = /^[\w-]{1,200}$/;
+  const CHAT_ID = /^[\w.~%-]{1,200}$/; // other sites: UUIDs, numbers or readable slugs
+
+  // The adapter of the site this tab is on (providers.js), or null on chatgpt.com.
+  const siteProvider = () => globalThis.__csi?.providers?.forUrl(location.href) || null;
+
+  function providerContext(provider, core, extra = {}) {
+    return { client: core.createClient({ origin: location.origin, signal: extra.signal }), t, status() {}, provider,
+      env: globalThis.__csi.providers.pageEnv(), ...extra };
+  }
 
   function pageInfo() {
     return {
@@ -100,9 +109,11 @@
     try {
       const { core } = globalThis.__csi || {};
       if (!core) throw new Error(t("errInternal"));
-      if (location.hostname !== "chatgpt.com") throw new Error(t("errWrongSite"));
-      const client = core.createClient({ origin: location.origin, token: await sessionToken() });
-      const items = await core.listConversations({ client, t, status() {} });
+      const provider = siteProvider();
+      if (!provider && location.hostname !== "chatgpt.com") throw new Error(t("errWrongSite"));
+      const ctx = provider ? providerContext(provider, core)
+        : { client: core.createClient({ origin: location.origin, token: await sessionToken() }), t, status() {} };
+      const items = await core.listConversations(ctx);
       return { ok: true, items: items.map(item => ({ id: String(item.id), title: String(item.title || ""), update_time: String(item.update_time || ""),
         archived: Boolean(item.archived), project: item.project ? String(item.project) : "", gpt: Boolean(item.gpt) })) };
     } catch (error) {
@@ -114,6 +125,12 @@
     try {
       const { core } = globalThis.__csi || {};
       if (!core) throw new Error(t("errInternal"));
+      const provider = siteProvider();
+      if (provider) {
+        const id = CHAT_ID.test(conversationId || "") ? conversationId : globalThis.__csi.providers.chatId(location.href);
+        if (!id) throw new Error(t("errNoChat"));
+        return { ok: true, ...(await core.listMessages(providerContext(provider, core), id, { url: location.href })) };
+      }
       const page = pageInfo();
       const id = UUID.test(conversationId || "") ? conversationId : page.chat || page.share;
       if (!id) throw new Error(t("errNoChat"));
@@ -145,29 +162,33 @@
     if (!core || !zip || !render || !globalThis.__csi.docx || !globalThis.__csi.markdown) return { started: false, error: t("errInternal") };
     if (globalThis.chatGPTExportRunning) return { started: false, error: t("errRunning") };
 
-    // A conversation that sites.js read from the page (Google AI Mode, Antigravity).
+    // A conversation that sites.js read from the page (Google AI Mode, Antigravity, Gemini).
     const transcript = options?.transcript?.source && options.transcript.mapping ? options.transcript : null;
+    const provider = transcript ? null : siteProvider();
+    const idPattern = provider ? CHAT_ID : UUID;
     const opts = {
       scope: !transcript && ["all", "choose"].includes(options?.scope) ? options.scope : "current",
       formats: core.FORMATS.filter(format => options?.formats?.includes(format)),
-      attachments: !transcript && options?.attachments !== false,
+      attachments: !transcript && !provider && options?.attachments !== false,
       textMode: options?.textMode === "2" ? "2" : "1",
       steps: options?.steps === true,
       obsidian: options?.obsidian === true,
-      gallery: !transcript && options?.gallery === true,
+      gallery: !transcript && !provider && options?.gallery === true,
+      toc: options?.toc === true,
+      fileName: String(options?.fileName || "").slice(0, 200),
       saveMode: options?.saveMode === "folder" ? "folder" : "zip",
       messageIds: Array.isArray(options?.messageIds) ? options.messageIds.filter(id => typeof id === "string" && MESSAGE_ID.test(id)) : null
     };
     const selection = (Array.isArray(options?.selection) ? options.selection : [])
-      .filter(item => typeof item?.id === "string" && MESSAGE_ID.test(item.id))
+      .filter(item => typeof item?.id === "string" && (provider ? CHAT_ID : MESSAGE_ID).test(item.id))
       .map(item => ({ id: item.id, title: String(item.title || ""), update_time: String(item.update_time || "") }));
     const known = options?.known && typeof options.known === "object" ? options.known : null;
     if (!opts.formats.length && !opts.gallery) return { started: false, error: t("errNoFormat") };
-    const hosts = transcript ? ["www.google.com", "antigravity.google.com"] : ["chatgpt.com"];
-    if (!hosts.includes(location.hostname)) return { started: false, error: t("errWrongSite") };
+    const hosts = transcript ? ["www.google.com", "antigravity.google.com", "gemini.google.com"] : ["chatgpt.com"];
+    if (!provider && !hosts.includes(location.hostname)) return { started: false, error: t("errWrongSite") };
     if (transcript && opts.messageIds && !opts.messageIds.some(id => Object.hasOwn(transcript.mapping, id))) return { started: false, error: t("errNoMessages") };
-    const page = pageInfo();
-    const explicitId = typeof options?.conversationId === "string" && UUID.test(options.conversationId) ? options.conversationId : null;
+    const page = provider ? { chat: globalThis.__csi.providers.chatId(location.href), share: null } : pageInfo();
+    const explicitId = typeof options?.conversationId === "string" && idPattern.test(options.conversationId) ? options.conversationId : null;
     const target = transcript ? { id: String(transcript.conversation_id), share: false } : explicitId ? { id: explicitId, share: false } : page.chat ? { id: page.chat, share: false } : page.share ? { id: page.share, share: true } : null;
     if (opts.scope === "current" && !target) return { started: false, error: t("errNoChat") };
     if (opts.scope === "choose" && !selection.length) return { started: false, error: t("errNoSelection") };
@@ -261,7 +282,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
     }
 
     const dateStamp = new Date().toLocaleDateString("sv"); // yerel tarih, YYYY-MM-DD
-    const MIME = { md: "text/markdown", html: "text/html", txt: "text/plain", json: "application/json",
+    const MIME = { md: "text/markdown", html: "text/html", txt: "text/plain", json: "application/json", csv: "text/csv",
       docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
     const encoder = new TextEncoder();
 
@@ -272,7 +293,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         const ext = path.split(".").pop().toLowerCase();
         return [path, `data:${IMAGE_MIME[ext] || "application/octet-stream"};base64,${toBase64(data)}`];
       })) }));
-      const html = render.toPrintHtml(printItems, { t, lang: chrome.i18n.getUILanguage(), exportedAt: render.formatTime(Date.now() / 1000) });
+      const html = render.toPrintHtml(printItems, { t, lang: chrome.i18n.getUILanguage(), exportedAt: render.formatTime(Date.now() / 1000), toc: opts.toc });
       const response = await chrome.runtime.sendMessage({ type: "csi-print", html });
       if (!response?.ok) throw new Error(response?.error || t("errPrint"));
     }
@@ -322,9 +343,16 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
 
     async function run() {
       const share = opts.scope === "current" && target.share;
-      const client = core.createClient({ origin: location.origin, token: transcript ? null : await sessionToken(controller.signal, share), signal: controller.signal });
-      const ctx = { client, t, signal: controller.signal, lang: chrome.i18n.getUILanguage(), status: update };
-      const readme = t(transcript ? "readmeTranscript" : "readmeText");
+      const token = transcript || provider ? null : await sessionToken(controller.signal, share);
+      const client = core.createClient({ origin: location.origin, token, signal: controller.signal });
+      const ctx = { client, t, signal: controller.signal, lang: chrome.i18n.getUILanguage(), status: update,
+        ...(provider ? { provider, env: globalThis.__csi.providers.pageEnv() } : {}) };
+      const siteName = transcript?.source.name || provider?.name || "";
+      const siteTag = transcript?.source.tag || provider?.tag || provider?.key || "chatgpt";
+      // "Title - Site" → "Title"
+      const pageTitle = () => document.title.replace(/^ChatGPT\s*[-–—|]\s*/i, "")
+        .replace(/\s*[-–—|\\/]\s*(ChatGPT|Claude|DeepSeek|Grok|Qwen( Chat)?|Le Chat|Mistral( AI)?|Perplexity|X)\s*$/i, "").trim();
+      const readme = transcript ? t("readmeTranscript") : provider ? t("readmeProvider", [provider.name]) : t("readmeText");
       const zipWithProgress = entries => zip.createZip(entries, { signal: controller.signal, onProgress: (done, total) => update(t("statusZipping"), done / total) });
       const downloadFormats = opts.formats.filter(format => format !== "pdf");
       const folder = opts.saveMode === "folder";
@@ -341,8 +369,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
             if (!conversation) throw error;
           }
         }
-        const result = await core.exportConversation({ id: target.id, ctx, opts: { ...opts, share }, conversation });
-        const base = `${core.clean(result.title, "chat")}-${target.id.slice(0, 8)}`;
+        const result = await core.exportConversation({ id: target.id, ctx, opts: { ...opts, share, url: location.href }, conversation });
+        const updatedAt = result.conversation.update_time;
+        const base = core.fileName(opts.fileName, { title: result.title, id: target.id, site: siteTag,
+          date: updatedAt ? new Date(updatedAt * 1000).toLocaleDateString("sv") : dateStamp });
         const galleryHtml = opts.gallery
           ? render.toGalleryHtml(result.gallery.map(item => ({ ...item, href: result.names.html || result.names.md })), { t, lang: ctx.lang, multi: false }) : null;
         if (opts.formats.includes("pdf")) await openPrint([result.print]);
@@ -372,7 +402,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       // "All" skips attachments (memory and rate limits); with the gallery on, only images are downloaded.
       let conversations;
       if (opts.scope === "choose") conversations = selection;
-      else if (opts.scope === "current") conversations = [{ id: target.id, title: transcript?.title || document.title.replace(/^ChatGPT\s*[-–—|]\s*/i, ""), update_time: "", share: target.share }];
+      else if (opts.scope === "current") conversations = [{ id: target.id, title: transcript?.title || pageTitle(), update_time: "", share: target.share }];
       else {
         conversations = await core.listConversations(ctx);
         if (!conversations.length) throw new Error(t("errNoConversations"));
@@ -391,6 +421,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         update(t("statusBulk", [String(i + 1), String(conversations.length), label]), i / conversations.length);
         try {
           let conversation = transcript;
+          // The open chat's title and shown branch come from the chat itself.
+          if (provider && opts.scope === "current") conversation = await core.loadConversation(ctx, item.id, { url: location.href });
           if (item.share) {
             try { conversation = await core.loadConversation(ctx, item.id, { share: true }); }
             catch (error) { if (controller.signal.aborted) throw error; conversation = conversationFromDom(); if (!conversation) throw error; }
@@ -398,7 +430,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
           const loadedTitle = conversation?.title || label;
           const updated = conversation?.update_time ? new Date(conversation.update_time * 1000).toLocaleDateString("sv") : "";
           const day = item.update_time ? String(item.update_time).slice(0, 10) : updated || dateStamp;
-          const folderName = `${day}-${core.clean(loadedTitle, "chat").slice(0, 50)}-${item.id.slice(0, 8)}`;
+          const folderName = `${day}-${core.clean(loadedTitle, "chat").slice(0, 50)}-${core.shortId(item.id)}`;
           const result = await core.exportConversation({ id: item.id, ctx, opts: { ...bulkOpts, share: Boolean(item.share) }, prefix: `chats/${folderName}/`, conversation });
           entries.push(...result.entries);
           if (result.print) printItems.push(result.print);
@@ -428,14 +460,14 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       const link = row => ["chats", row.folder, linkFormat === "md" ? row.md : linkFormat === "html" ? row.html : `conversation.${linkFormat}`].map(encodeURIComponent).join("/");
       entries.push({ name: "index.md", data: encoder.encode(render.toIndexMarkdown(index, { t, link })) });
       if (downloadFormats.includes("html")) {
-        entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang })) });
+        entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang, brand: siteName || undefined })) });
         entries.push({ name: "assets/chats.js", data: encoder.encode(render.chatsData(index.map(row => ({ t: row.title, h: `chats/${row.folder}/conversation.html`, d: row.day })))) });
       }
       if (opts.gallery) entries.push({ name: "gallery.html", data: encoder.encode(render.toGalleryHtml(gallery, { t, lang: ctx.lang, multi: downloadFormats.includes("html") })) });
       entries.push({ name: "download-report.json", data: encoder.encode(JSON.stringify({ exported_at: new Date().toISOString(), options: bulkOpts, total: conversations.length + skipped, exported: index.length, unchanged_skipped: skipped, failures }, null, 2)) });
       entries.push({ name: "README.txt", data: encoder.encode(readme) });
       update(t("statusZipping"), 0);
-      offerFile(await zipWithProgress(entries), `chatgpt-chats-${dateStamp}.zip`);
+      offerFile(await zipWithProgress(entries), `${siteTag}-chats-${dateStamp}.zip`);
       finish(doneMessage(), exported);
     }
 
