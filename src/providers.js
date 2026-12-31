@@ -179,7 +179,7 @@
       if (!Array.isArray(data.chat_messages)) throw changed(ctx);
       const artifacts = new Map(), written = new Map();
       const known = new Set(data.chat_messages.map(m => m.uuid));
-      const turns = [...data.chat_messages].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(m => {
+      const turns = data.chat_messages.toSorted((a, b) => (a.index ?? 0) - (b.index ?? 0)).map(m => {
         const blocks = list(m.content);
         const attachments = list(m.attachments).filter(a => a.extracted_content)
           .map(a => `**${a.file_name || "attachment"}**\n\n\`\`\`\`\n${a.extracted_content}\n\`\`\`\``);
@@ -244,7 +244,7 @@
       const data = await deepseekData(ctx, `/api/v0/chat/history_messages?chat_session_id=${encodeURIComponent(id)}`);
       if (!Array.isArray(data.chat_messages)) throw changed(ctx);
       const session = data.chat_session || {};
-      const turns = [...data.chat_messages].sort((a, b) => Number(a.message_id) - Number(b.message_id)).map(m => deepseekTurn(m, session.model_type));
+      const turns = data.chat_messages.toSorted((a, b) => Number(a.message_id) - Number(b.message_id)).map(m => deepseekTurn(m, session.model_type));
       return toConversation(deepseek, { id, title: session.title, url: deepseek.chatUrl(id), created: session.inserted_at, updated: session.updated_at,
         turns, leaf: session.current_message_id, raw: data });
     }
@@ -465,7 +465,8 @@
       let canvases = [];
       try { canvases = list((await trpc(ctx, "canva.all", [{ chatId: id, latestContentOnly: true }]))[0]?.items); }
       catch (error) { if (ctx.signal?.aborted) throw error; }
-      const ordered = [...messages.items].sort((a, b) => seconds(a.createdAt) - seconds(b.createdAt) || (a.role === "user" ? -1 : 1));
+      const ordered = messages.items.toSorted((a, b) =>
+        seconds(a.createdAt) - seconds(b.createdAt) || Number(b.role === "user") - Number(a.role === "user"));
       const known = new Set(ordered.map(m => m.id));
       // Regenerated answers share a parent; without parent IDs the list is one line of messages.
       const tree = ordered.some(m => known.has(m.parentId));

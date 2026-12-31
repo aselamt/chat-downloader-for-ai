@@ -499,11 +499,14 @@ print("ok")`, file]).toString();
         { messageId: "a", type: "text/x-python", title: "Code", content: "print(2)" }] });
       return wrap({ title: "Mistral chat" }, { items: [
         { id: "a", role: "assistant", createdAt: "2026-01-01T00:00:02Z", contentChunks: [{ type: "text", text: "Bonjour" }] },
-        { id: "u", role: "user", createdAt: "2026-01-01T00:00:01Z", content: "Salut", files: [{ name: "f.pdf" }] }] });
+        { id: "first", role: "user", createdAt: "2026-01-01T00:00:01Z", content: "Earlier" },
+        { id: "u0", role: "user", createdAt: "2026-01-01T00:00:02Z", content: "Premier" },
+        { id: "u", role: "user", createdAt: "2026-01-01T00:00:02Z", content: "Salut", files: [{ name: "f.pdf" }] }] });
     });
     assert.deepStrictEqual((await core.listConversations(ctx)).map(c => c.title), ["M"]);
     const r = await exportSite(ctx, "m1");
-    assert.ok(r.text.md.indexOf("Salut") < r.text.md.indexOf("Bonjour") && r.text.md.includes("📎 f.pdf") && r.text.md.includes("## Le Chat"), r.text.md);
+    assert.match(r.text.md, /Earlier.*Premier.*Salut.*Bonjour/s);
+    assert.ok(r.text.md.includes("📎 f.pdf") && r.text.md.includes("## Le Chat"), r.text.md);
     for (const piece of ["**Plan**", "# Canvas body", "**Code**", "```python\nprint(2)\n```"]) assert.ok(r.text.md.includes(piece), `${piece}\n${r.text.md}`);
   });
 

@@ -42,6 +42,7 @@ small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px;
 .scope label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .picker { margin-bottom: 14px; }
+.picker > label { display: block; margin-bottom: 6px; font-weight: 600; }
 .search-row { display: flex; gap: 6px; }
 .search-row input { flex: 1; min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; }
 button.icon { flex: none; width: 36px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--fg); font-size: 15px; cursor: pointer; }
@@ -82,7 +83,7 @@ form > .toggle { margin-bottom: 8px; }
 #download { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 11px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font: 600 13px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
 #download:hover:not(:disabled) { background: var(--accent-hover); }
 #download:disabled { opacity: .45; cursor: not-allowed; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:is(button, input, select, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fine { margin: 10px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
 
 /* v3: message selection, filters, save location, advanced */

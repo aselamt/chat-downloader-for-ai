@@ -222,7 +222,7 @@
       }).reverse();
     }
     const rest = onlyIds ? [] : report.attachments.filter(f => !shown.has(f));
-    const lastModel = [...messages].reverse().find(m => m.model)?.model || "";
+    const lastModel = messages.findLast(m => m.model)?.model || "";
     const conversationId = id || conversation.conversation_id || conversation.id || "";
     return {
       id: conversationId,
