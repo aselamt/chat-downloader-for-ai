@@ -243,8 +243,10 @@
       return;
     }
     const options = cleanOptions(currentOptions());
-    if (!hasList(pageKind(tab)) || options.formats.includes("pdf") || !options.formats.length || options.encrypted || options.saveMode === "folder")
-      throw new Error(label("Choose a supported list site and ZIP without PDF or password.|Liste destekli bir site ve PDF içermeyen parolasız ZIP seç."));
+    const kind = pageKind(tab);
+    const isDomSite = kind === "aimode" || kind === "antigravity" || kind === "gemini";
+    if (!hasList(kind) || isDomSite || options.formats.includes("pdf") || !options.formats.length || options.encrypted || options.saveMode === "folder")
+      throw new Error(label("Choose a supported API site (not a DOM-captured site) and ZIP without PDF or password.|API destekli bir site (DOM yakalama sitesi değil) ve PDF içermeyen parolasız ZIP seç."));
     await local.set({ schedule: { hours, host: new URL(tab.url).hostname, options } });
     await chrome.alarms.create("backup", { periodInMinutes: hours * 60 });
     setStatus(label("Schedule saved|Zamanlama kaydedildi"));

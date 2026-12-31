@@ -5,13 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chat Downloader for AI</title>
   <link rel="stylesheet" href="sidepanel.css">
+  <script src="src/zip.js" defer></script>
   <script src="src/markdown.js" defer></script>
   <script src="src/render.js" defer></script>
+  <script src="src/docx.js" defer></script>
   <script src="src/sites.js" defer></script>
   <script src="src/providers.js" defer></script>
   <script src="src/attachments.js" defer></script>
   <script src="src/bulk.js" defer></script>
   <script src="src/formats.js" defer></script>
+  <script src="src/core.js" defer></script>
   <script src="src/archive.js" defer></script>
   <script src="sidepanel.js" defer></script>
   <script src="src/manager.js" defer></script>
@@ -172,6 +175,8 @@
           <label class="field"><span data-tool="Password (12+ characters, not saved)|Parola (en az 12 karakter, kaydedilmez)"></span><input id="password" type="password" autocomplete="new-password"></label>
           <label class="field"><span data-tool="Open encrypted archive|Şifreli arşivi aç"></span><input type="file" accept=".csi" id="locked"></label>
           <button type="button" class="small" id="unlock" data-tool="Decrypt ZIP|ZIP şifresini çöz"></button>
+          <label class="field"><span data-tool="Import local JSON (AI Studio / OpenRouter)|Yerel JSON içe aktar (AI Studio / OpenRouter)"></span><input type="file" accept=".json,application/json" id="local-json"></label>
+          <button type="button" class="small" id="import-json" data-tool="Convert & download locally|Yerelde dönüştür ve indir"></button>
           <label class="field"><span data-tool="Profile name|Profil adı"></span><input id="profile" maxlength="50" list="profiles"></label>
           <datalist id="profiles"></datalist>
           <div class="bar">

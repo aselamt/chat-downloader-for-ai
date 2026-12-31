@@ -493,6 +493,43 @@ $("#cancel").addEventListener("click", () => {
 });
 
 $("#page-button").addEventListener("change", event => chrome.storage.local.set({ pageButton: event.target.checked }).catch(() => {}));
+$("#import-json")?.addEventListener("click", async () => {
+  try {
+    const file = $("#local-json")?.files?.[0];
+    if (!file) { $("#local-json")?.click(); return; }
+    const data = JSON.parse(await file.text());
+    const conversation = globalThis.__csi.bulk.parseLocalImport(data, file.name.replace(/\.json$/i, ""));
+    const options = currentOptions();
+    const formats = options.formats.filter(f => f !== "pdf");
+    if (!formats.length) throw new Error(t("errNoFormat"));
+    const result = await globalThis.__csi.core.exportConversation({
+      id: conversation.conversation_id,
+      ctx: { client: null, t, lang: uiLang, status() {} },
+      opts: { ...options, formats, attachments: false, gallery: false },
+      conversation
+    });
+    const base = globalThis.__csi.core.fileName(options.fileName, {
+      title: result.title, id: conversation.conversation_id, site: conversation.source.tag,
+      date: new Date().toLocaleDateString("sv")
+    });
+    let blob, name;
+    if (result.entries.length === 1) {
+      blob = new Blob([result.entries[0].data], { type: "application/octet-stream" });
+      name = `${base}.${formats[0]}`;
+    } else {
+      blob = await globalThis.__csi.zip.createZip(result.entries);
+      name = `${base}.zip`;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    setStatus(t("statusDoneFile"));
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+});
 $("#reset-backup").addEventListener("click", () => {
   backupState = {};
   chrome.storage.local.set({ backupState }).catch(() => {});
@@ -594,38 +631,48 @@ form.addEventListener("submit", async event => {
     } });
     if (site && options.scope !== "current") {
       const controller = reading = new AbortController();
-      const target = { tabId: tab.id };
-      const { frameId, items: found } = siteList?.tabId === tab.id && siteList?.kind === kind && conversations
+      const targetTabId = tab.id;
+      const target = { tabId: targetTabId };
+      const { frameId, items: found } = siteList?.tabId === targetTabId && siteList?.kind === kind && conversations
         ? { frameId: siteList.frameId, items: conversations }
-        : await globalThis.__csi.sites.listFromTab(tab.id, t);
+        : await globalThis.__csi.sites.listFromTab(targetTabId, t);
       const todo = options.scope === "choose" ? found.filter(item => selected.has(item.id)) : found;
       if (!todo.length) throw new Error(t("errNoSelection"));
-      let doneCount = 0, failCount = 0;
       const report = (state, message, fraction) => {
-        progressByTab.set(target.tabId, { state, message, fraction });
-        if (tab?.id === target.tabId) renderProgress();
+        progressByTab.set(targetTabId, { state, message, fraction });
+        if (tab?.id === targetTabId) renderProgress();
       };
       try {
-        for (let i = 0; i < todo.length; i++) {
-          controller.signal.throwIfAborted();
-          const item = todo[i];
-          report("running", `${i + 1}/${todo.length}: ${item.title || t("renderUntitled")}`, i / todo.length);
-          try {
-            const transcript = await globalThis.__csi.sites.chatFromTab(tab.id, frameId, item, t, kind);
-            await chrome.scripting.executeScript({ target, files: FILES });
+        const summary = await globalThis.__csi.bulk.runSiteBulkExport({
+          tabId: targetTabId,
+          frameId,
+          kind,
+          items: todo,
+          options,
+          signal: controller.signal,
+          chatFromTab: (id, fid, item, k) => globalThis.__csi.sites.chatFromTab(id, fid, item, t, k),
+          startExport: async (id, opts) => {
+            await chrome.scripting.executeScript({ target: { tabId: id }, files: FILES });
             const [{ result }] = await chrome.scripting.executeScript({
-              target,
-              func: opts => globalThis.chatGPTExporter(opts),
-              args: [{ ...options, scope: "current", transcript }]
+              target: { tabId: id },
+              func: o => globalThis.chatGPTExporter(o),
+              args: [opts]
             });
-            if (!result?.started) throw new Error(result?.error || t("errCouldNotStart"));
-            doneCount++;
-          } catch (error) {
-            if (controller.signal.aborted) throw error;
-            failCount++;
-          }
-        }
-        report("done", t("statusDoneBulk", [String(doneCount), String(failCount)]), 1);
+            return result;
+          },
+          waitExport: (id, sig) => globalThis.__csi.bulk.waitForTabExport({
+            tabId: id,
+            signal: sig,
+            addListener: fn => chrome.runtime.onMessage.addListener(fn),
+            removeListener: fn => chrome.runtime.onMessage.removeListener(fn),
+            sendCancel: tid => chrome.tabs.sendMessage(tid, { type: "csi-cancel" }).catch(() => {})
+          }),
+          onProgress: report
+        });
+        const label = summary.state === "cancelled"
+          ? t("statusCancelled")
+          : t("statusDoneBulk", [String(summary.doneCount), String(summary.failCount)]);
+        report(summary.state, label, summary.state === "done" ? 1 : 0);
       } finally {
         reading = null;
       }

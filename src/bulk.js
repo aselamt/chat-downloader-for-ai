@@ -203,13 +203,120 @@
     };
   }
 
+  function canInjectActiveTab(href, manifest) {
+    let url;
+    try { url = new URL(href); } catch { return { allowed: false, reason: "invalid_url" }; }
+    if (url.protocol !== "https:") return { allowed: false, reason: "non_https" };
+    const perms = Array.isArray(manifest?.permissions) ? manifest.permissions : [];
+    const hosts = Array.isArray(manifest?.host_permissions) ? manifest.host_permissions : [];
+    if (!perms.includes("scripting")) return { allowed: false, reason: "missing_scripting_permission" };
+    if (perms.includes("activeTab")) return { allowed: true, reason: "activeTab" };
+    if (hasHostPermission([url.origin], hosts)) return { allowed: true, reason: "host_permissions" };
+    return { allowed: false, reason: "missing_host_permission_and_activeTab" };
+  }
+
+  function parseLocalImport(data, fallbackName = "Imported Chat") {
+    if (data && typeof data === "object") {
+      if (Array.isArray(data?.chunkedPrompt?.chunks)) {
+        return parseAiStudioJson(data, { title: data.title || fallbackName });
+      }
+      if (Array.isArray(data?.messages)) {
+        return parseOpenRouterExport({ ...data, title: data.title || fallbackName });
+      }
+    }
+    throw new Error("Unsupported JSON format. Expected Google AI Studio (chunkedPrompt.chunks) or OpenRouter (messages).");
+  }
+
+  // Waits until the in-tab exporter finishes on the exact targetTabId (ignores other tabs).
+  function waitForTabExport({ tabId, signal, addListener, removeListener, sendCancel, timeoutMs = 120000 }) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        sendCancel?.(tabId);
+        return reject(signal.reason || Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      }
+      let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        removeListener(onMsg);
+      };
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        fn(value);
+      };
+      const onMsg = (message, sender) => {
+        if (message?.type !== "csi-progress" || sender?.tab?.id !== tabId) return;
+        if (message.state === "done" || message.state === "error" || message.state === "cancelled") {
+          finish(resolve, {
+            state: message.state,
+            message: String(message.message || ""),
+            failed: Array.isArray(message.failed) ? message.failed : []
+          });
+        }
+      };
+      const onAbort = () => {
+        sendCancel?.(tabId);
+        finish(reject, signal.reason || Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      };
+      const timer = setTimeout(() => {
+        sendCancel?.(tabId);
+        finish(reject, new Error("Export timed out waiting for tab completion"));
+      }, timeoutMs);
+      addListener(onMsg);
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
+  }
+
+  // Sequential DOM-site bulk runner: binds to a fixed tabId and waits for each export to finish before navigating.
+  async function runSiteBulkExport({ tabId, frameId, kind, items, options, signal, chatFromTab, startExport, waitExport, onProgress }) {
+    let doneCount = 0, failCount = 0;
+    const failures = [];
+    for (let i = 0; i < items.length; i++) {
+      if (signal?.aborted) {
+        return { state: "cancelled", doneCount, failCount, failures };
+      }
+      const item = items[i];
+      onProgress?.("running", `${i + 1}/${items.length}: ${item.title || "Untitled"}`, i / items.length);
+      try {
+        const transcript = await chatFromTab(tabId, frameId, item, kind);
+        if (signal?.aborted) return { state: "cancelled", doneCount, failCount, failures };
+        const started = await startExport(tabId, { ...options, scope: "current", transcript });
+        if (!started?.started) throw new Error(started?.error || "Could not start export");
+        const outcome = await waitExport(tabId, signal);
+        if (outcome.state === "cancelled") {
+          return { state: "cancelled", doneCount, failCount, failures };
+        }
+        if (outcome.state === "error" || outcome.failed?.length) {
+          failCount++;
+          failures.push({ id: item.id, error: outcome.message || "failed" });
+        } else {
+          doneCount++;
+        }
+      } catch (error) {
+        if (signal?.aborted || error?.name === "AbortError") {
+          return { state: "cancelled", doneCount, failCount, failures };
+        }
+        failCount++;
+        failures.push({ id: item.id, error: error?.message || "failed" });
+      }
+    }
+    const state = failCount && !doneCount ? "error" : "done";
+    return { state, doneCount, failCount, failures };
+  }
+
   const api = {
     SITE_BULK,
     CANDIDATES,
     matchCandidateUrl,
     hasHostPermission,
+    canInjectActiveTab,
     parseAiStudioJson,
-    parseOpenRouterExport
+    parseOpenRouterExport,
+    parseLocalImport,
+    waitForTabExport,
+    runSiteBulkExport
   };
   ns.bulk = api;
   if (typeof module !== "undefined") module.exports = api;

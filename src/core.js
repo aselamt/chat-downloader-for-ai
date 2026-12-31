@@ -176,7 +176,7 @@
     if (isProviderChat && !opts.mask) {
       for (const item of ns.attachments.scanProviderAttachments(conversation, ctx.provider.key)) list.push(item);
     }
-    if (onlyIds) list = list.filter(file => !file.message_ids?.length || file.message_ids.some(messageId => onlyIds.has(messageId)));
+    if (onlyIds) list = list.filter(file => Array.isArray(file.message_ids) && file.message_ids.some(messageId => onlyIds.has(messageId)));
     const date = conversation.update_time ? new Date(conversation.update_time * 1000) : new Date();
     const entries = [];
     const put = (name, value) => entries.push({ name: prefix + name, data: typeof value === "string" ? encoder.encode(value) : value, date });

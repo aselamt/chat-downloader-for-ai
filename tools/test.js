@@ -2427,11 +2427,175 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(manifest.host_permissions.length, 12, "no speculative host permissions added");
     const html = fs.readFileSync(path.join(root, "sidepanel.html"), "utf8");
     assert.ok(html.includes('src="src/attachments.js"') && html.includes('src="src/bulk.js"'));
+    assert.ok(html.includes('id="local-json"') && html.includes('id="import-json"'), "local JSON import UI exists");
+    assert.ok(html.includes('src="src/zip.js"') && html.includes('src/core.js"'), "sidepanel loads core & zip for offline import");
     const sp = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
-    assert.ok(sp.includes('"src/attachments.js"') && sp.includes("listFromTab") && sp.includes("chatFromTab"));
+    assert.ok(sp.includes('"src/attachments.js"') && sp.includes("runSiteBulkExport") && sp.includes("waitForTabExport"));
     assert.ok(sp.includes("noGallery = site || Boolean(provider)"));
+    assert.ok(sp.includes("parseLocalImport") && sp.includes("core.exportConversation"), "local import uses real exporter");
     const bg = fs.readFileSync(path.join(root, "src/background.js"), "utf8");
     assert.ok(bg.includes('"src/attachments.js"'));
+    const mgr = fs.readFileSync(path.join(root, "src/manager.js"), "utf8");
+    assert.ok(mgr.includes("isDomSite"), "schedule explicitly blocks DOM-captured sites");
+  });
+
+  await test("P5-r1.1: Bulk DOM runner waits for completion per chat, isolates tabId, counts errors & cancels cleanly", async () => {
+    const events = [];
+    const items = [
+      { id: "c1", title: "First" },
+      { id: "c2", title: "Second" },
+      { id: "c3", title: "Third" }
+    ];
+    // 1) Sequential wait + delayed exports + 1 failure
+    const res = await bulk.runSiteBulkExport({
+      tabId: 42,
+      frameId: 0,
+      kind: "gemini",
+      items,
+      options: { formats: ["md"] },
+      signal: new AbortController().signal,
+      chatFromTab: async (tid, fid, item) => {
+        events.push(`open:${tid}:${item.id}`);
+        return { conversation_id: item.id, title: item.title, mapping: {} };
+      },
+      startExport: async (tid, opts) => {
+        events.push(`start:${tid}:${opts.transcript.conversation_id}`);
+        return { started: true };
+      },
+      waitExport: async (tid) => {
+        await new Promise(r => setTimeout(r, 15));
+        const id = events.at(-1).split(":")[2];
+        events.push(`done:${tid}:${id}`);
+        return id === "c2" ? { state: "error", message: "boom", failed: ["c2"] } : { state: "done", failed: [] };
+      }
+    });
+    assert.strictEqual(res.state, "done");
+    assert.strictEqual(res.doneCount, 2);
+    assert.strictEqual(res.failCount, 1);
+    assert.deepStrictEqual(events, [
+      "open:42:c1", "start:42:c1", "done:42:c1",
+      "open:42:c2", "start:42:c2", "done:42:c2",
+      "open:42:c3", "start:42:c3", "done:42:c3"
+    ], "strictly waits for each export to finish before opening the next chat");
+
+    // 2) waitForTabExport ignores other tabs and sends cancel on abort
+    let listener = null;
+    const cancelled = [];
+    const ac = new AbortController();
+    const waitPromise = bulk.waitForTabExport({
+      tabId: 7,
+      signal: ac.signal,
+      addListener: fn => { listener = fn; },
+      removeListener: () => { listener = null; },
+      sendCancel: tid => cancelled.push(tid),
+      timeoutMs: 5000
+    });
+    listener({ type: "csi-progress", state: "done", failed: [] }, { tab: { id: 999 } }); // other tab — must be ignored
+    assert.ok(listener !== null, "other tab completion did not settle target tab");
+    ac.abort();
+    await assert.rejects(waitPromise);
+    assert.deepStrictEqual(cancelled, [7], "abort sends cancel to fixed tabId");
+  });
+
+  await test("P5-r1.2: sites.chatFromTab rejects disallowed cross-origin URLs & sites.js guards list/capture", async () => {
+    const origChrome = globalThis.chrome;
+    let updated = false;
+    globalThis.chrome = { tabs: { update: async () => { updated = true; }, onUpdated: { addListener() {}, removeListener() {} } } };
+    try {
+      await assert.rejects(
+        sites.chatFromTab(1, 0, { id: "bad", title: "Bad", url: "https://evil.example/search?mtid=1" }, t, "aimode"),
+        /Open|wrong|site/i
+      );
+      assert.strictEqual(updated, false, "cross-origin URL never navigated");
+    } finally {
+      globalThis.chrome = origChrome;
+    }
+    const sitesSrc = fs.readFileSync(path.join(root, "src/sites.js"), "utf8");
+    assert.ok(sitesSrc.includes("async function list()") && sitesSrc.includes("async function capture("));
+  });
+
+  await test("P5-r1.3: Real provider.load + core.exportConversation strictly filters attachments by onlyIds", async () => {
+    const origDoc = globalThis.document;
+    const orgId = "11111111-1111-4111-8111-111111111111";
+    const chatId = "22222222-2222-4222-8222-222222222222";
+    const payload = {
+      uuid: chatId,
+      name: "Filter Test",
+      chat_messages: [
+        {
+          uuid: "msg-1", index: 0, sender: "human", text: "First",
+          files_v2: [{ file_uuid: "f-1", file_name: "keep.txt" }]
+        },
+        {
+          uuid: "msg-2", index: 1, sender: "human", text: "Second",
+          files_v2: [{ file_uuid: "f-2", file_name: "drop.txt" }]
+        }
+      ]
+    };
+    const ctx = {
+      client: core.createClient({
+        origin: "https://claude.ai",
+        fetchImpl: async () => new Response(JSON.stringify(payload), { status: 200, headers: { "content-type": "application/json" } })
+      }),
+      t,
+      provider: providers.byKey.claude,
+      env: { cookie: `lastActiveOrg=${orgId}` },
+      lang: "en",
+      status() {}
+    };
+    const loaded = await providers.byKey.claude.load(ctx, chatId);
+    const out = await core.exportConversation({
+      id: chatId,
+      ctx,
+      opts: { formats: ["md"], attachments: true, textMode: "1", steps: false, messageIds: ["msg-1"] },
+      conversation: loaded
+    });
+    assert.deepStrictEqual(out.report.attachments.map(a => a.name), ["keep.txt"], "unselected message attachment excluded");
+    globalThis.document = origDoc;
+  });
+
+  await test("P5-r1.4: Local JSON import (AI Studio & OpenRouter) exports via core & MV3 injection boundary verified", async () => {
+    const aiConv = bulk.parseLocalImport({
+      title: "Local Studio",
+      runSettings: { model: "gemini-2.5-pro" },
+      chunkedPrompt: { chunks: [{ role: "user", text: "Hi" }, { role: "model", text: "Hello from Studio" }] }
+    }, "fallback");
+    const aiOut = await core.exportConversation({
+      id: aiConv.conversation_id,
+      ctx: { client: null, t, lang: "en", status() {} },
+      opts: { formats: ["md", "json"], attachments: false, textMode: "1", steps: false },
+      conversation: aiConv
+    });
+    assert.ok(aiOut.text.md.includes("Hello from Studio"));
+    assert.strictEqual(aiOut.entries.length, 2);
+
+    const orConv = bulk.parseLocalImport({
+      title: "Local OR",
+      messages: [{ role: "user", content: "Ping" }, { role: "assistant", content: "Pong", model: "test/m1" }]
+    }, "fallback");
+    const orOut = await core.exportConversation({
+      id: orConv.conversation_id,
+      ctx: { client: null, t, lang: "en", status() {} },
+      opts: { formats: ["md"], attachments: false, textMode: "1", steps: false },
+      conversation: orConv
+    });
+    assert.ok(orOut.text.md.includes("Pong"));
+    assert.throws(() => bulk.parseLocalImport({ foo: "bar" }), /Unsupported JSON format/);
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+    for (const url of [
+      "https://copilot.microsoft.com/chats/1",
+      "https://aistudio.google.com/prompts/1",
+      "https://poe.com/chat/1",
+      "https://huggingface.co/chat/1",
+      "https://openrouter.ai/chat",
+      "https://kimi.moonshot.cn/chat/1"
+    ]) {
+      const check = bulk.canInjectActiveTab(url, manifest);
+      assert.strictEqual(check.allowed, false, url);
+      assert.strictEqual(check.reason, "missing_host_permission_and_activeTab", url);
+    }
+    assert.strictEqual(bulk.canInjectActiveTab("https://claude.ai/chat/1", manifest).allowed, true);
   });
 
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);
