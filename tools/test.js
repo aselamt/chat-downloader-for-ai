@@ -922,6 +922,25 @@ print("ok")`, ...paths]).toString().trim();
     const errored = await hErr.waitDone();
     assert.strictEqual(errored.state, "error", `${errored.state}: ${errored.message}`);
     assert.deepStrictEqual([...hErr.messages.flatMap(m => m.checkpoint || [])], [], "folder error checkpoints nothing");
+
+    // Browser anchor.click() ZIP downloads cannot be verified, so flush must not checkpoint them.
+    const hZip = makeExporterHarness({ chats });
+    hZip.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md"], saveMode: "zip", sourceKey: "chatgpt", profile: "pZip" });
+    const zipDone = await hZip.waitDone();
+    assert.strictEqual(zipDone.state, "done");
+    assert.strictEqual(hZip.offers.length, 1, "ZIP link offered");
+    assert.deepStrictEqual([...hZip.messages.flatMap(m => m.checkpoint || [])], [], "unverified ZIP download checkpoints nothing");
+    assert.deepStrictEqual([...(zipDone.exported || [])], [], "unverified ZIP finish exports nothing to backupState");
+
+    // Single-chat non-folder download must also not checkpoint unverified anchor.click().
+    const hSingle = makeExporterHarness({ chats });
+    hSingle.sandbox.location.pathname = `/c/${c1}`;
+    hSingle.sandbox.location.href = `https://chatgpt.com/c/${c1}`;
+    hSingle.sandbox.chatGPTExporter({ scope: "current", conversationId: c1, formats: ["md"], saveMode: "zip", sourceKey: "chatgpt", profile: "pSingle" });
+    const singleDone = await hSingle.waitDone();
+    assert.strictEqual(singleDone.state, "done");
+    assert.strictEqual(hSingle.offers.length, 1, "single file link offered");
+    assert.deepStrictEqual([...(singleDone.exported || [])], [], "unverified single download checkpoints nothing");
   });
 
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);

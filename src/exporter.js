@@ -402,7 +402,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         const galleryHtml = opts.gallery
           ? render.toGalleryHtml(result.gallery.map(item => ({ ...item, href: result.names.html || result.names.md })), { t, lang: ctx.lang, multi: false }) : null;
         if (opts.formats.includes("pdf")) await openPrint([result.print]);
-        const exported = failedIds.size ? [] : [{ id: target.id, update_time: result.conversation.update_time ? new Date(result.conversation.update_time * 1000).toISOString() : "" }];
+        // Browser anchor.click() downloads and print tabs cannot be verified as saved.
+        const exported = [];
         if (!downloadFormats.length && !opts.gallery) { finish(t("statusDonePdf"), exported); return; }
         if (!options.encrypted && downloadFormats.length === 1 && !result.needsReport && !opts.gallery && downloadFormats[0] !== "code" && downloadFormats[0] !== "notion" && downloadFormats[0] !== "prompts") {
           const format = downloadFormats[0];
@@ -454,7 +455,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
           await writePart(final);
         }
         completed += index.length;
-        notify("running", doneMessage(), null, { checkpoint: [...exported], failed: [...failedIds], sourceKey: options.sourceKey, profile: options.profile });
+        // Only folder writes are acknowledged by disk I/O; browser anchor.click() downloads cannot be verified.
+        notify("running", doneMessage(), null, { checkpoint: folder ? [...exported] : [], failed: [...failedIds], sourceKey: options.sourceKey, profile: options.profile });
         entries.length = index.length = gallery.length = exported.length = failures.length = 0;
         bytes = 0;
       }
