@@ -2,7 +2,7 @@
 (() => {
   const ns = globalThis.__csi ||= {};
   const encoder = new TextEncoder();
-  const FORMATS = ["md", "html", "txt", "json", "csv", "docx", "pdf"];
+  const FORMATS = ["md", "html", "txt", "json", "csv", "docx", "pdf", "jsonl", "epub", "prompts", "code", "notion"];
 
   const clean = (name, fallback = "file") => String(name || fallback)
     .replace(/[\x00-\x1f<>:"/\\|?*]/g, "_").replace(/^\.+/, "_").replace(/[. ]+$/, "").slice(0, 150) || fallback;
@@ -166,7 +166,7 @@
     if (!conversation.mapping || typeof conversation.mapping !== "object") throw new Error(t("errFormatChanged"));
     const onlyIds = Array.isArray(opts.messageIds) && opts.messageIds.length ? new Set(opts.messageIds) : null;
     // A transcript captured from a page (sites.js) has no downloadable attachments; its text is never scanned for IDs.
-    const scanned = conversation.source ? { files: new Map(), unresolved: new Set() } : scanAttachments(conversation);
+    const scanned = opts.mask || conversation.source ? { files: new Map(), unresolved: new Set() } : scanAttachments(conversation);
     const unresolved = scanned.unresolved;
     let list = [...scanned.files.values()];
     if (onlyIds) list = list.filter(file => file.message_ids.some(messageId => onlyIds.has(messageId)));
@@ -207,17 +207,19 @@
     }, signal);
     report.attachments = list.map(file => results.get(file));
 
-    const title = conversation.title || t("renderUntitled");
+    const title = opts.mask ? ns.formats.mask(conversation.title || t("renderUntitled")) : conversation.title || t("renderUntitled");
     const result = { id, title, conversation, entries, report, text: {}, names: {} };
-    const doc = render.buildDocument(conversation, { t, report, inlineText, includeSteps: opts.steps, onlyIds, id });
+    let doc = render.buildDocument(conversation, { t, report, inlineText, includeSteps: opts.steps, onlyIds, id });
+    if (!doc.messages.length || (onlyIds && [...onlyIds].some(key => !doc.messages.some(m => m.id === key)))) report.incomplete = true;
+    if (opts.mask) { doc = ns.formats.redact(doc); doc.url = ""; }
     result.doc = doc;
     const exportedAt = render.formatTime(Date.now() / 1000);
     // In bulk mode every page uses the shared sidebar (assets/chats.js); a single chat lists only itself.
     const depth = prefix.split("/").filter(Boolean).length;
     const layout = opts.sidebar === "multi" ? { mode: "multi", root: "../".repeat(depth), current: `${prefix}conversation.html` } : { mode: "single" };
-    const renderCtx = { t, exportedAt, lang: ctx.lang, layout, obsidian: opts.obsidian, toc: opts.toc };
+    const renderCtx = { t, exportedAt, lang: ctx.lang, layout, tags: opts.tags, obsidian: opts.obsidian, toc: opts.toc };
     const outputs = {
-      json: () => JSON.stringify(conversation, null, 2),
+      json: () => JSON.stringify(opts.mask || onlyIds ? doc : conversation, null, 2),
       md: () => render.toMarkdown(doc, renderCtx),
       html: () => render.toHtml(doc, renderCtx),
       txt: () => render.toText(doc, renderCtx),
@@ -231,6 +233,8 @@
       result.names[format] = name;
       put(name, result.text[format]);
     }
+    if (opts.formats.some(f => ["epub", "jsonl", "prompts", "code", "notion"].includes(f)))
+      await ns.formats.extras(doc, opts, renderCtx, put, result.names);
     if (opts.formats.includes("docx")) {
       ctx.status(t("statusWord"), null);
       result.names.docx = "conversation.docx";
@@ -240,7 +244,7 @@
     if (opts.formats.includes("pdf")) result.print = { doc, images: binary };
     result.gallery = report.attachments.filter(file => file.status === "downloaded" && file.isImage)
       .map(file => ({ src: prefix + file.archive_path, conversation: title, day: render.formatTime(conversation.update_time).slice(0, 10) }));
-    result.needsReport = unresolved.size > 0 || report.attachments.some(file => file.status !== "skipped");
+    result.needsReport = report.incomplete || unresolved.size > 0 || report.attachments.some(file => file.status !== "skipped");
     return result;
   }
 

@@ -146,9 +146,11 @@
     while (current && conversation.mapping[current] && !visited.has(current)) {
       visited.add(current);
       const node = conversation.mapping[current];
-      if (node.message) branch.unshift(node.message);
+      if (node.message) branch.push(node.message);
       current = node.parent;
     }
+    branch.reverse();
+    if (current) report.incomplete = true; // Missing parent or cycle on the selected branch.
     const filesById = new Map(report.attachments.filter(f => f.kind === "file").map(f => [f.id, f]));
     const shown = new Set();
     const footnotes = new Map();
@@ -283,7 +285,7 @@
   }
 
   // options.obsidian: adds YAML frontmatter. Math is always converted to $…$ / $$…$$.
-  function toMarkdown(doc, { t, exportedAt, obsidian = false, toc = false }) {
+  function toMarkdown(doc, { t, exportedAt, tags = "", obsidian = false, toc = false }) {
     const { dollarMath } = ns.markdown;
     const prose = text => dollarMath(text).replace(FN_TOKEN, "[^$1]");
     const out = [];
@@ -293,7 +295,8 @@
       if (doc.createdIso) out.push(`created: ${doc.createdIso}`);
       if (doc.updatedIso) out.push(`updated: ${doc.updatedIso}`);
       if (doc.model) out.push(`model: ${yaml(doc.model)}`);
-      out.push(`messages: ${doc.messages.filter(m => m.role !== "step").length}`, "tags:", `  - ${doc.tag}`, "---", "");
+      out.push(`messages: ${doc.messages.filter(m => m.role !== "step").length}`, "tags:", `  - ${doc.tag}`, ...tags.split(",").map(tag => tag.trim()).filter(Boolean).map(tag => "  - " + yaml(tag)), "---", "");
+      if (tags) out.push(tags.split(",").map(tag => tag.trim().replace(/[^\p{L}\p{N} _-]/gu, "")).filter(Boolean).map(tag => "[[" + tag + "]]").join(" · "), "");
     }
     out.push(`# ${doc.title}`, "");
     const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`,
@@ -384,6 +387,9 @@
 
   const CSS = `:root{color-scheme:light dark;--bg:#fff;--side:#f9f9f9;--fg:#0d0d0d;--muted:#6b6b6b;--line:#e5e5e5;--hover:#ececec;--active:#ececec;--bubble:#f4f4f4;--code:#f9f9f9;--codehead:#ececec;--link:#2564c8;--chip:#f4f4f4}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--side:#000;--fg:#ececec;--muted:#9b9b9b;--line:#262626;--hover:#161616;--active:#212121;--bubble:#2a2a2a;--code:#0f0f0f;--codehead:#212121;--link:#6aa5ff;--chip:#1c1c1c}}
+:root[data-theme="Light"]{color-scheme:light;--bg:#fff;--side:#fafafa;--fg:#151515;--muted:#555;--line:#ddd;--hover:#eee;--bubble:#eee;--active:#ddd;--code:#fafafa;--codehead:#eee;--link:#1358af;--chip:#eee}
+:root[data-theme="Dark"]{color-scheme:dark;--bg:#111;--side:#191919;--fg:#eee;--muted:#bbb;--line:#434343;--hover:#292929;--bubble:#292929;--active:#333;--code:#222;--codehead:#333;--link:#8bc1ff;--chip:#333}
+.sidebar details{padding:4px 12px;font-size:13px;max-height:40vh;overflow:auto}.sidebar summary{cursor:pointer}.sidebar details label,.result{display:flex;align-items:center;justify-content:space-between;gap:5px}.sidebar details select,.sidebar details input{max-width:130px;margin:3px}.result a{flex:1;min-width:0}.result button{background:none;border:0;color:inherit;cursor:pointer;font-size:18px}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .app{display:flex;height:100vh}.toc{margin:0 0 28px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;font-size:14px}.toc h2{margin:0 0 6px;font-size:15px}.toc ol{margin:0;padding-left:1.4em}.toc a{color:var(--link);text-decoration:none}.sidebar{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 .side-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;font-size:20px;font-weight:600;line-height:1.3}
@@ -420,16 +426,106 @@ sup.fn a{font-size:.72em;text-decoration:none;padding:0 .3em;border-radius:6px;b
 
   const FILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
 
+  function snippets(doc) {
+    const parts = [];
+    for (const message of doc.messages) for (const b of message.blocks) {
+      if (b.type === "code" || (b.type === "canvas" && b.kind?.startsWith("code/")))
+        parts.push({ lang: b.lang || b.kind?.slice(5), text: b.text || b.content || "" });
+      else for (const m of (b.text || b.content || "").matchAll(/^(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^\1\s*$/gm))
+        parts.push({ lang: m[2].trim().split(/\s/)[0], text: m[3] });
+    }
+    return parts;
+  }
+  function archiveRow(row) {
+    return { t: row.title, d: row.day, h: "chats/" + row.folder + "/" + row.html,
+      site: row.source || "ChatGPT", ...row.search };
+  }
+
+  // Serialized into the exported HTML. Keep this function independent from extension state.
+  function browseArchive() {
+    const nav = document.getElementById("chat-list");
+    if (!nav?.dataset.multi) return;
+    const tr = document.documentElement.lang.startsWith("tr");
+    const chats = window.CSI_CHATS || [], { root, current } = nav.dataset;
+    const q = document.getElementById("q"), controls = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = tr ? "Filtreler ve görünüm" : "Filters and display";
+    controls.append(summary);
+    q.parentNode.after(controls);
+    const control = (type, label, values) => {
+      const tag = values ? "select" : "input";
+      const el = document.createElement(tag);
+      if (values) for (const value of ["", ...values]) el.add(new Option(value || "—", value));
+      else el.type = type;
+      const wrap = document.createElement("label");
+      wrap.append(label, el);
+      controls.append(wrap);
+      return el;
+    };
+    const choices = key => [...new Set(chats.flatMap(c => c[key] || []).filter(Boolean))].sort();
+    const site = control("", tr ? "Platform" : "Site", choices("site"));
+    const model = control("", "Model", choices("models"));
+    const from = control("date", tr ? "Başlangıç" : "From");
+    const to = control("date", tr ? "Bitiş" : "Until");
+    const code = control("checkbox", tr ? "Kod" : "Code");
+    const stars = control("checkbox", tr ? "Favoriler" : "Favorites");
+    const theme = control("", tr ? "Tema" : "Theme", ["Light", "Dark"]);
+    // file: storage can be unavailable or scoped per document.
+    const read = key => { try { return localStorage.getItem("csi:" + key) || ""; } catch { return ""; } };
+    const write = (key, value) => { try { localStorage.setItem("csi:" + key, value); } catch {} };
+    theme.value = read("theme");
+    const favorite = new Set(chats.filter(c => read(c.h) === "1").map(c => c.h));
+    const path = value => root + value.split("/").map(encodeURIComponent).join("/");
+    function draw() {
+      document.documentElement.dataset.theme = theme.value;
+      const needle = q.value.trim().toLowerCase();
+      nav.replaceChildren();
+      for (const c of chats) {
+        if ((site.value && site.value !== c.site) || (model.value && !c.models?.includes(model.value)) ||
+            (from.value && c.d < from.value) || (to.value && c.d > to.value) || (stars.checked && !favorite.has(c.h))) continue;
+        const hay = code.checked ? c.code : [c.t, c.text, c.tags].join(" ");
+        if (!hay || !hay.toLowerCase().includes(needle)) continue;
+        const row = document.createElement("div"), a = document.createElement("a"), star = document.createElement("button");
+        row.className = "result";
+        a.className = "chat" + (current === c.h ? " active" : "");
+        a.href = path(c.h);
+        a.textContent = c.t;
+        a.title = [c.t, c.site, c.d, c.tags].filter(Boolean).join(" · ");
+        if (current === c.h) a.setAttribute("aria-current", "page");
+        star.textContent = favorite.has(c.h) ? "★" : "☆";
+        star.setAttribute("aria-label", (tr ? "Favori " : "Favorite ") + c.t);
+        star.setAttribute("aria-pressed", String(favorite.has(c.h)));
+        star.onclick = () => {
+          if (!favorite.delete(c.h)) favorite.add(c.h);
+          write(c.h, favorite.has(c.h) ? "1" : "0");
+          draw();
+        };
+        row.append(star, a);
+        nav.append(row);
+        if (c.files?.length) {
+          const files = document.createElement("details"), title = document.createElement("summary");
+          title.textContent = "📎 " + c.files.length;
+          files.append(title);
+          for (const file of c.files) {
+            const link = document.createElement("a");
+            link.href = path(file); link.textContent = file.split("/").pop(); link.className = "chat"; link.download = "";
+            files.append(link);
+          }
+          nav.append(files);
+        }
+      }
+      if (!nav.childElementCount) nav.textContent = nav.dataset.empty;
+    }
+    controls.onchange = () => { write("theme", theme.value); draw(); };
+    q.oninput = draw;
+    draw();
+    nav.querySelector(".active")?.scrollIntoView({ block: "center" });
+  }
   // Small self-contained script for the copy button, sidebar list and search (no external resources).
   const PAGE_SCRIPT = `(function(){
 document.addEventListener("click",function(e){var b=e.target.closest("[data-copy]");if(!b)return;var c=b.closest(".code").querySelector("code").textContent;
 (navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(function(){var o=b.textContent;b.textContent=b.dataset.done;setTimeout(function(){b.textContent=o},1500)},function(){})});
-var nav=document.getElementById("chat-list");if(!nav||!nav.dataset.multi)return;
-var chats=window.CSI_CHATS||[],root=nav.dataset.root||"",cur=nav.dataset.current||"",q=document.getElementById("q");
-function draw(){var f=q?q.value.trim().toLocaleLowerCase():"",n=0;nav.textContent="";
-chats.forEach(function(c){if(f&&c.t.toLocaleLowerCase().indexOf(f)<0)return;n++;var a=document.createElement("a");a.className="chat"+(c.h===cur?" active":"");a.href=root+c.h.split("/").map(encodeURIComponent).join("/");a.title=c.t+(c.d?" — "+c.d:"");a.textContent=c.t;if(c.h===cur)a.setAttribute("aria-current","page");nav.appendChild(a)});
-if(!n){var p=document.createElement("p");p.className="empty";p.textContent=nav.dataset.empty;nav.appendChild(p)}}
-if(q)q.addEventListener("input",draw);draw();var a=nav.querySelector(".active");if(a&&a.scrollIntoView)a.scrollIntoView({block:"center"})})();`;
+(${browseArchive.toString()})();})();`;
 
   const CSP = "default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self' file:";
 
@@ -540,7 +636,9 @@ code{font:9.5pt/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.code{m
 sup.fn a{font-size:7.5pt;color:#6b6b6b;text-decoration:none}.footnotes{font-size:9pt;color:#555;padding-left:1.4em}.footnotes a{color:#2564c8;overflow-wrap:anywhere}
 .sources{font-size:9pt;color:#555}.sources a{display:inline-block;margin:0 8px 4px 0;color:#2564c8}.sources .label{font-weight:600}.failed{color:#c33}`;
 
-  function toPrintHtml(items, { t, lang, exportedAt, toc = false }) {
+  function toPrintHtml(items, { t, lang, exportedAt, toc = false, pdfStyle }) {
+    const custom = pdfStyle === "book" ? "@page{size:A5;margin:16mm}body{font-family:Georgia,serif}" :
+      pdfStyle === "compact" ? "@page{margin:9mm}body{font-size:9pt;line-height:1.3}.msg{margin:6px 0}" : "";
     const sections = items.map(({ doc, images }, index) => {
       const ctx = { t, print: true, toc, anchor: `msg-${index}-`, codeCard: printCodeCard, img: path => images?.get(path) || hrefFor(path) };
       const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`,
@@ -551,7 +649,7 @@ sup.fn a{font-size:7.5pt;color:#6b6b6b;text-decoration:none}.footnotes{font-size
     return `<!doctype html>
 <html lang="${escapeHtml(lang || "en")}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-<title>${escapeHtml(title)}</title><style>${PRINT_CSS}</style></head><body>
+<title>${escapeHtml(title)}</title><style>${PRINT_CSS}${custom}</style></head><body>
 ${sections.join("\n")}
 </body></html>
 `;
@@ -581,7 +679,7 @@ ${sections.join("\n")}
   // Shared data read by the sidebar (assets/chats.js). chats: [{ t: title, h: path, d: date }]
   const chatsData = chats => `window.CSI_CHATS=${JSON.stringify(chats).replace(/</g, "\\u003c")};\n`;
 
-  const api = { cleanText, buildDocument, messageSummaries, toMarkdown, toText, toCsv, toHtml, toPrintHtml, toHtmlIndex, toGalleryHtml, toIndexMarkdown, chatsData,
+  const api = { snippets, archiveRow, textLines, cleanText, buildDocument, messageSummaries, toMarkdown, toText, toCsv, toHtml, toPrintHtml, toHtmlIndex, toGalleryHtml, toIndexMarkdown, chatsData,
     markdownToHtml, escapeHtml, formatTime, hrefFor, FN_TOKEN };
   ns.render = api;
   if (typeof module !== "undefined") module.exports = api;

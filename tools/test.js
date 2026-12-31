@@ -641,7 +641,7 @@ print("ok")`, file]).toString();
   });
   await test("manifest: description ≤132, minimal permissions, files exist", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
-    assert.deepStrictEqual([...manifest.permissions].sort(), ["contextMenus", "scripting", "sidePanel", "storage"]);
+    assert.deepStrictEqual([...manifest.permissions].sort(), ["alarms", "contextMenus", "scripting", "sidePanel", "storage"]);
     assert.deepStrictEqual(manifest.host_permissions, ["https://chatgpt.com/*", "https://www.google.com/*", "https://antigravity.google.com/*", "https://antigravity.static.usercontent.goog/*",
       "https://gemini.google.com/*", "https://claude.ai/*", "https://chat.deepseek.com/*", "https://grok.com/*", "https://x.com/*", "https://chat.qwen.ai/*", "https://chat.mistral.ai/*", "https://www.perplexity.ai/*"], "supported sites only");
     for (const provider of providers.all) for (const origin of provider.origins) assert.ok(manifest.host_permissions.includes(`${origin}/*`), origin);

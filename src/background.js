@@ -2,7 +2,7 @@
 importScripts("sites.js", "providers.js");
 const { sites, providers } = globalThis.__csi;
 const t = key => chrome.i18n.getMessage(key) || key;
-const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/core.js", "src/exporter.js"];
+const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/formats.js", "src/core.js", "src/exporter.js"];
 const CHAT_LINK = /^https:\/\/chatgpt\.com\/(?:g\/[^/]+\/)?c\/([a-f0-9-]{36})(?:[/?#]|$)/i;
 const DEFAULTS = { formats: ["md", "html"], attachments: true, textMode: "1", steps: false, obsidian: false, gallery: false, toc: false, fileName: "" };
 const SITE_PAGES = ["https://www.google.com/search?*udm=50*", "https://antigravity.google.com/*", "https://gemini.google.com/*", "https://x.com/i/grok*",
@@ -24,6 +24,7 @@ async function quickExport(tab, conversationId = null) {
   if (!tab?.id) return;
   const { settings = {} } = await chrome.storage.local.get("settings");
   const options = { ...DEFAULTS, ...settings, scope: "current", saveMode: "zip", conversationId };
+  if (options.encrypted) { await chrome.sidePanel.open({ tabId: tab.id }).catch(() => {}); return; }
   delete options.selection;
   delete options.messageIds;
   if (!options.formats?.length) options.formats = DEFAULTS.formats;
@@ -70,5 +71,40 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const html = prints.get(message.id);
     prints.delete(message.id);
     sendResponse({ html: html ?? null });
+  }
+});
+
+// A schedule only uses an existing signed-in tab. Never open a site or store a token.
+chrome.alarms.onAlarm.addListener(async alarm => {
+  if (alarm.name !== "backup") return;
+  const { schedule } = await chrome.storage.local.get("schedule");
+  if (!schedule) return;
+  const tabs = await chrome.tabs.query({ url: "https://" + schedule.host + "/*" });
+  const target = tabs.find(tab => !tab.discarded && (schedule.host === "chatgpt.com" || providers.forUrl(tab.url)));
+  if (!target) return record(schedule.host, "no open tab");
+  try {
+    const dest = { tabId: target.id };
+    await chrome.scripting.executeScript({ target: dest, files: FILES });
+    const [{ result }] = await chrome.scripting.executeScript({ target: dest, func: opts => globalThis.chatGPTExporter(opts),
+      args: [{ ...schedule.options, scope: "all", saveMode: "zip", gallery: false }] });
+    if (!result?.started) await record(schedule.host, "skipped");
+  } catch { await record(schedule.host, "error"); }
+});
+chrome.runtime.onStartup.addListener(async () => {
+  const { schedule } = await chrome.storage.local.get("schedule");
+  if (schedule && !await chrome.alarms.get("backup")) await chrome.alarms.create("backup", { periodInMinutes: schedule.hours * 60 });
+});
+async function record(host, state) {
+  const { history = [] } = await chrome.storage.local.get("history");
+  await chrome.storage.local.set({ history: [{ host, state, time: Date.now() }, ...history].slice(0, 40) });
+}
+chrome.runtime.onMessage.addListener((m, sender) => {
+  if (sender.id !== chrome.runtime.id || !sender.tab || m.type !== "csi-progress" || m.state === "running") return;
+  record(new URL(sender.url).hostname, m.failed?.length ? "partial" : m.state);
+  if (m.sourceKey && m.profile) {
+    const key = "job:" + m.sourceKey;
+    chrome.storage.local.get(key).then(data => {
+      if (data[key]?.profile === m.profile) return chrome.storage.local.set({ [key]: { ...data[key], failed: m.failed } });
+    });
   }
 });

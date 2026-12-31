@@ -5,8 +5,8 @@ const $ = selector => document.querySelector(selector);
 const form = $("#export-form");
 const button = $("#download");
 const status = $("#status");
-const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/core.js", "src/exporter.js"];
-const SETTING_FIELDS = ["scope", "formats", "attachments", "textMode", "steps", "obsidian", "gallery", "saveMode", "incremental", "messagesOnly", "toc", "fileName"];
+const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/formats.js", "src/core.js", "src/exporter.js"];
+const SETTING_FIELDS = ["scope", "formats", "attachments", "textMode", "steps", "obsidian", "gallery", "saveMode", "incremental", "messagesOnly", "toc", "fileName", "partMB", "tags", "pdfStyle", "mask", "encrypted"];
 
 let tab = null;                 // active tab (url/title are only visible on sites the extension may access)
 let windowId = null;
@@ -22,6 +22,10 @@ let lastMessageIndex = null;    // for Shift-click range selection
 const progressByTab = new Map(); // tabId → { state, message, fraction }
 let backupState = {};           // id → update_time (incremental backup)
 let folderHandle = null;
+let destination = "folder";
+const profileFor = options => JSON.stringify([listSourceOf(tab) || pageKind(tab), options.formats.toSorted(),
+  options.saveMode === "folder" ? destination : "zip", options.attachments, options.gallery, options.textMode,
+  options.steps, options.obsidian, options.toc, options.mask, options.encrypted, options.tags, options.pdfStyle]);
 
 for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n);
 for (const element of document.querySelectorAll("[data-i18n-placeholder]")) element.placeholder = t(element.dataset.i18nPlaceholder);
@@ -42,6 +46,9 @@ function currentOptions() {
   return {
     // The sites read from the page have only the open chat; the radio buttons keep the choice made on ChatGPT.
     scope: isSite(pageKind(tab)) ? "current" : data.get("scope"),
+    tags: String(data.get("tags") || "").trim(), pdfStyle: data.get("pdfStyle"),
+    mask: data.has("mask"), encrypted: data.has("encrypted"),
+    partMB: Number(data.get("partMB")) || 128,
     formats: data.getAll("formats"),
     attachments: data.has("attachments"),
     textMode: data.get("textMode"),
@@ -63,6 +70,9 @@ function saveSettings() {
 }
 
 function applySettings(saved = {}) {
+  for (const name of ["tags", "pdfStyle"]) if (typeof saved[name] === "string") form.elements[name].value = saved[name];
+  for (const name of ["mask", "encrypted"]) if (typeof saved[name] === "boolean") form.elements[name].checked = saved[name];
+  if (saved.partMB) form.elements.partMB.value = saved.partMB;
   if (saved.scope) form.elements.scope.value = saved.scope;
   if (Array.isArray(saved.formats)) for (const box of form.elements.formats) box.checked = saved.formats.includes(box.value);
   for (const key of ["attachments", "steps", "obsidian", "gallery", "incremental", "messagesOnly", "toc"]) {
@@ -96,6 +106,8 @@ function renderFolder() {
 $("#folder-pick").addEventListener("click", async () => {
   try {
     folderHandle = await showDirectoryPicker({ id: "chat-downloader", mode: "readwrite" });
+    destination = crypto.randomUUID();
+    await chrome.storage.local.set({ destination });
     await idb("readwrite", store => store.put(folderHandle, "folder"));
   } catch (error) {
     if (error.name !== "AbortError") setStatus(error.message, true);
@@ -133,18 +145,19 @@ const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 async function writeArchiveIndex(manifest) {
   const { render } = globalThis.__csi;
   const previous = JSON.parse(await readText("assets/archive.json") || "{}");
-  const ids = new Set(manifest.rows.map(row => row.id));
-  const rows = [...manifest.rows, ...(previous.rows || []).filter(row => !ids.has(row.id))]
+  const key = row => JSON.stringify([row.site || row.source?.toLowerCase() || "chatgpt", row.id]);
+  const ids = new Set(manifest.rows.map(key));
+  const rows = [...manifest.rows, ...(previous.rows || []).filter(row => !ids.has(key(row)))]
     .sort((a, b) => String(b.day).localeCompare(String(a.day)));
-  const gallery = [...manifest.gallery, ...(previous.gallery || []).filter(item => !ids.has(item.id))];
+  const gallery = [...manifest.gallery, ...(previous.gallery || []).filter(item => !ids.has(key(item)))];
   await writeText("assets/archive.json", JSON.stringify({ updated: new Date().toISOString(), rows, gallery }, null, 2));
-  const link = row => ["chats", row.folder, row.md || row.html || "conversation.json"].map(encodeURIComponent).join("/");
+  const link = row => ["chats", row.folder, row.md || row.html || row.first || "conversation.json"].map(encodeURIComponent).join("/");
   await writeText("index.md", render.toIndexMarkdown(rows, { t, link }));
   const withHtml = rows.filter(row => row.html);
   if (withHtml.length) {
     const brand = rows.some(row => row.source) ? t("panelTitle") : undefined; // mixed sources
     await writeText("index.html", render.toHtmlIndex(withHtml.length, { t, lang: uiLang, brand }));
-    await writeText("assets/chats.js", render.chatsData(withHtml.map(row => ({ t: row.title, h: `chats/${row.folder}/${row.html}`, d: row.day }))));
+    await writeText("assets/chats.js", render.chatsData(withHtml.map(render.archiveRow)));
   }
   if (gallery.length) await writeText("gallery.html", render.toGalleryHtml(gallery, { t, lang: uiLang, multi: withHtml.length > 0 }));
 }
@@ -435,6 +448,7 @@ function renderProgress() {
   $("#progress-text").textContent = entry.message;
   const bar = $("#progress-bar");
   if (typeof entry.fraction === "number") bar.value = entry.fraction; else bar.removeAttribute("value");
+  $("#pause").hidden = entry.state !== "running";
   $("#cancel").hidden = entry.state !== "running";
 }
 
@@ -446,8 +460,9 @@ function renderBackupInfo() {
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type !== "csi-progress" || !sender.tab || sender.id !== chrome.runtime.id) return;
   progressByTab.set(sender.tab.id, { state: message.state, message: String(message.message || ""), fraction: message.fraction });
-  if (message.state === "done" && Array.isArray(message.exported) && message.exported.length) {
-    for (const item of message.exported) if (item?.id && item.update_time) backupState[item.id] = item.update_time;
+  const finished = message.checkpoint || message.exported;
+  if (message.profile && finished?.length) {
+    for (const item of finished) if (item?.id && item.update_time) backupState[message.profile + ":" + item.id] = item.update_time;
     chrome.storage.local.set({ backupState }).catch(() => {});
     renderBackupInfo();
   }
@@ -493,6 +508,7 @@ function refresh() {
   $("#messages").hidden = !current;
   $("#msg-picker").hidden = !messagesOnly;
   $("#incremental-row").hidden = current;
+  $("#pdf-style").hidden = !formats.includes("pdf");
   $("#pdf-note").hidden = !formats.includes("pdf");
   $("#folder-row").hidden = saveMode !== "folder";
   $("#folder-note").hidden = saveMode !== "folder";
@@ -530,6 +546,11 @@ form.addEventListener("submit", async event => {
   hintShown = false;
   try {
     const options = currentOptions();
+    if (options.encrypted) {
+      options.password = $("#password").value;
+      if (options.password.length < 12 || options.saveMode !== "zip" || options.formats.includes("pdf"))
+        throw new Error(uiLang.startsWith("tr") ? "Şifreleme için en az 12 karakter, ZIP ve PDF dışındaki biçimleri seç." : "Encryption requires 12+ characters, ZIP and no PDF.");
+    }
     // Folder permission must be requested right after a user action.
     if (options.saveMode === "folder") await ensureFolderPermission();
     const kind = pageKind(tab);
@@ -537,8 +558,16 @@ form.addEventListener("submit", async event => {
     if (options.scope === "current" ? !(kind === "chat" || kind === "share" || site) : !hasList(kind)) throw new Error(t(options.scope === "current" ? "errOpenChat" : "errWrongSite"));
     if (options.scope === "choose") options.selection = conversations.filter(item => selected.has(item.id));
     if (options.scope === "current" && options.messagesOnly) options.messageIds = [...selectedMessages];
-    if (options.scope !== "current" && options.incremental) options.known = backupState;
+    if (options.scope !== "current") {
+      options.sourceKey = listSourceOf(tab);
+      options.profile = profileFor(options);
+      if (options.incremental) options.known = Object.fromEntries(Object.entries(backupState)
+        .filter(([key]) => key.startsWith(options.profile + ":")).map(([key, value]) => [key.slice(options.profile.length + 1), value]));
+    }
     const target = { tabId: tab.id };
+    if (options.profile) await chrome.storage.local.set({ ["job:" + listSourceOf(tab)]: {
+      settings: { ...currentOptions(), incremental: true }, ids: options.selection?.map(item => item.id), profile: options.profile
+    } });
     if (site) {
       setStatus(t("statusReading"));
       options.transcript = await globalThis.__csi.sites.fromTab(tab.id, t);
@@ -597,9 +626,10 @@ chrome.tabs.onUpdated.addListener((tabId, change, updated) => {
 chrome.tabs.onRemoved.addListener(tabId => progressByTab.delete(tabId));
 
 (async () => {
-  const stored = await chrome.storage.local.get(["settings", "pageButton", "backupState"]).catch(() => ({}));
+  const stored = await chrome.storage.local.get(["settings", "pageButton", "backupState", "destination"]).catch(() => ({}));
   applySettings(stored.settings);
   $("#page-button").checked = stored.pageButton !== false;
+  destination = stored.destination || "folder";
   backupState = stored.backupState || {};
   renderBackupInfo();
   try { folderHandle = await idb("readonly", store => store.get("folder")) || null; } catch {}

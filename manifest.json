@@ -6,6 +6,7 @@
   "default_locale": "en",
   "minimum_chrome_version": "120",
   "permissions": [
+    "alarms",
     "sidePanel",
     "scripting",
     "storage",

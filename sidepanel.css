@@ -109,3 +109,7 @@ button.small:hover { background: var(--hover); }
 .field { display: block; margin-bottom: 8px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .field small { display: block; color: var(--muted); }
 .field input { width: 100%; margin-top: 6px; padding: 6px 8px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+#manager .bar { flex-wrap: wrap; margin: 10px 0; }
+#manager select, .field select { color: inherit; background: var(--card); border: 1px solid var(--line); padding: 6px; border-radius: 8px; }
+#estimate, #history { display: block; max-height: 160px; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; font-size: 12px; }
+#estimate:not(:empty) { padding: 8px; margin-bottom: 10px; background: var(--card); }
