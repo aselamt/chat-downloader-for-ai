@@ -209,10 +209,61 @@
     if (url.protocol !== "https:") return { allowed: false, reason: "non_https" };
     const perms = Array.isArray(manifest?.permissions) ? manifest.permissions : [];
     const hosts = Array.isArray(manifest?.host_permissions) ? manifest.host_permissions : [];
+    const optionalHosts = Array.isArray(manifest?.optional_host_permissions) ? manifest.optional_host_permissions : [];
     if (!perms.includes("scripting")) return { allowed: false, reason: "missing_scripting_permission" };
     if (perms.includes("activeTab")) return { allowed: true, reason: "activeTab" };
     if (hasHostPermission([url.origin], hosts)) return { allowed: true, reason: "host_permissions" };
+    const matchOpt = optionalHosts.find(pattern => {
+      const prefix = pattern.replace(/\*$/, "");
+      return url.href.startsWith(prefix) || (prefix.endsWith("/") && url.href === prefix.slice(0, -1));
+    });
+    if (matchOpt) return { allowed: false, reason: "optional_permission_required", optionalOrigin: matchOpt };
     return { allowed: false, reason: "missing_host_permission_and_activeTab" };
+  }
+
+  async function requestCandidatePermission(href, permissionsApi) {
+    const candidate = matchCandidateUrl(href);
+    if (!candidate) return { granted: false, reason: "not_candidate" };
+    const url = new URL(href);
+    const originPattern = candidate.pathPrefix ? `${url.origin}${candidate.pathPrefix}/*` : `${url.origin}/*`;
+    if (!permissionsApi?.request) return { granted: false, reason: "permissions_api_unavailable", originPattern };
+    const granted = await permissionsApi.request({ origins: [originPattern] });
+    return { granted: Boolean(granted), originPattern, candidate: candidate.key };
+  }
+
+  // Conservative visible-DOM reader for researched candidate sites (runs ONLY after user grants optional origin).
+  const CANDIDATE_DOM_SELECTORS = {
+    copilot: { user: '[data-content="user-message"]', assistant: '[data-content="ai-message"]' },
+    aistudio: { user: 'ms-chat-turn [data-turn-role="User"]', assistant: 'ms-chat-turn [data-turn-role="Model"]' },
+    poe: { user: '[class*="Message_humanMessageBubble"]', assistant: '[class*="Message_botMessageBubble"]' },
+    huggingchat: { user: '[data-message-role="user"]', assistant: '[data-message-role="assistant"]' },
+    openrouter: { user: '[data-role="user"]', assistant: '[data-role="assistant"]' },
+    kimi: { user: '[class*="segment-user"]', assistant: '[class*="segment-assistant"]' }
+  };
+
+  function readVisibleCandidateDom(doc, href) {
+    const candidate = matchCandidateUrl(href);
+    if (!candidate || !doc?.querySelectorAll) return null;
+    const sel = CANDIDATE_DOM_SELECTORS[candidate.key];
+    if (!sel) return null;
+    const nodes = [...doc.querySelectorAll(`${sel.user}, ${sel.assistant}`)];
+    const messages = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const isUser = typeof node.matches === "function" ? node.matches(sel.user) : false;
+      const text = String(node.innerText || node.textContent || "").trim();
+      if (!text) continue;
+      messages.push({ id: `${candidate.key}-${i + 1}`, role: isUser ? "user" : "assistant", text });
+    }
+    if (!messages.length) return null;
+    const { mapping, current_node } = linearMapping(messages);
+    return {
+      conversation_id: `${candidate.key}-dom`,
+      title: String(doc.title || candidate.name).trim(),
+      mapping,
+      current_node,
+      source: { name: candidate.name, assistant: candidate.name, tag: candidate.key, url: href }
+    };
   }
 
   function parseLocalImport(data, fallbackName = "Imported Chat") {
@@ -227,19 +278,70 @@
     throw new Error("Unsupported JSON format. Expected Google AI Studio (chunkedPrompt.chunks) or OpenRouter (messages).");
   }
 
-  // Waits until the in-tab exporter finishes on the exact targetTabId (ignores other tabs).
-  function waitForTabExport({ tabId, signal, addListener, removeListener, sendCancel, timeoutMs = 120000 }) {
-    return new Promise((resolve, reject) => {
-      if (signal?.aborted) {
-        sendCancel?.(tabId);
-        return reject(signal.reason || Object.assign(new Error("Aborted"), { name: "AbortError" }));
-      }
-      let settled = false;
-      const cleanup = () => {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", onAbort);
-        removeListener(onMsg);
-      };
+  // Shared local JSON import/export pipeline (used by sidepanel.js and tested directly in Node).
+  async function exportLocalJson({ fileText, fileName = "import.json", options = {}, password = "", core, zip, formats, t = k => k, uiLang = "en" }) {
+    const tr = uiLang.startsWith("tr");
+    if (options.saveMode === "folder") {
+      throw new Error(tr
+        ? "Yerel JSON içe aktarmada klasör modu desteklenmez; ZIP/tek dosya modunu seç."
+        : "Folder save mode is not supported for local JSON import; choose ZIP/single file mode.");
+    }
+    const rawFormats = Array.isArray(options.formats) ? options.formats : [];
+    if (rawFormats.includes("pdf")) {
+      throw new Error(tr
+        ? "Yerel JSON içe aktarmada PDF yazdırma desteklenmez; PDF seçimini kaldır."
+        : "PDF print is not supported for local JSON import; uncheck PDF.");
+    }
+    if (!rawFormats.length) throw new Error(t("errNoFormat"));
+    const encrypted = Boolean(options.encrypted);
+    if (encrypted && (typeof password !== "string" || password.length < 12)) {
+      throw new Error(tr
+        ? "Şifreleme için en az 12 karakterli parola gerekir."
+        : "Encryption requires a password of at least 12 characters.");
+    }
+    const data = JSON.parse(fileText);
+    const conversation = parseLocalImport(data, String(fileName).replace(/\.json$/i, "") || "Imported Chat");
+    const maskedName = options.mask && formats?.mask ? formats.mask(String(options.fileName || "")) : String(options.fileName || "");
+    const safeTags = options.mask && formats?.mask ? formats.mask(String(options.tags || "")) : String(options.tags || "");
+    const result = await core.exportConversation({
+      id: conversation.conversation_id,
+      ctx: { client: null, t, lang: uiLang, status() {} },
+      opts: { ...options, fileName: maskedName, tags: safeTags, formats: rawFormats, attachments: false, gallery: false },
+      conversation
+    });
+    if (!result.entries?.length) {
+      throw new Error(tr ? "Dışa aktarma boş çıktı üretti." : "Export produced no output files.");
+    }
+    const base = core.fileName(maskedName, {
+      title: result.title,
+      id: conversation.conversation_id,
+      site: conversation.source.tag,
+      date: new Date().toLocaleDateString("sv")
+    });
+    const isMultiFileExtra = rawFormats.length === 1 && ["code", "notion", "prompts"].includes(rawFormats[0]);
+    if (encrypted) {
+      const zipBlob = await zip.createZip(result.entries);
+      const cipherBlob = await formats.crypt(new Uint8Array(await zipBlob.arrayBuffer()), password);
+      const neutralId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID().slice(0, 8) : "00000000";
+      return { blob: cipherBlob, filename: `archive-${neutralId}.csi`, encrypted: true, entries: result.entries };
+    }
+    if (result.entries.length === 1 && !isMultiFileExtra) {
+      const entry = result.entries[0];
+      const extMatch = String(entry.name || "").match(/(\.[a-z0-9]+)$/i);
+      const ext = extMatch ? extMatch[1] : `.${rawFormats[0]}`;
+      return { blob: new Blob([entry.data], { type: "application/octet-stream" }), filename: `${base}${ext}`, encrypted: false, entries: result.entries };
+    }
+    const zipBlob = await zip.createZip(result.entries);
+    return { blob: zipBlob, filename: `${base}.zip`, encrypted: false, entries: result.entries };
+  }
+
+  // Creates a pre-registered waiter BEFORE startExport runs, preventing missed synchronous completions.
+  function createTabExportWaiter({ tabId, jobId = null, signal, addListener, removeListener, sendCancel, timeoutMs = 120000 }) {
+    let settled = false;
+    let cleanup = () => {};
+    let rejectFn = null;
+    const promise = new Promise((resolve, reject) => {
+      rejectFn = reject;
       const finish = (fn, value) => {
         if (settled) return;
         settled = true;
@@ -248,6 +350,7 @@
       };
       const onMsg = (message, sender) => {
         if (message?.type !== "csi-progress" || sender?.tab?.id !== tabId) return;
+        if (jobId && message.jobId !== jobId) return;
         if (message.state === "done" || message.state === "error" || message.state === "cancelled") {
           finish(resolve, {
             state: message.state,
@@ -264,13 +367,33 @@
         sendCancel?.(tabId);
         finish(reject, new Error("Export timed out waiting for tab completion"));
       }, timeoutMs);
+      cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        removeListener(onMsg);
+      };
       addListener(onMsg);
-      signal?.addEventListener("abort", onAbort, { once: true });
+      if (signal?.aborted) {
+        onAbort();
+      } else {
+        signal?.addEventListener("abort", onAbort, { once: true });
+      }
     });
+    const cancel = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      rejectFn?.(Object.assign(new Error("Cancelled"), { name: "AbortError" }));
+    };
+    return { promise, cancel };
   }
 
-  // Sequential DOM-site bulk runner: binds to a fixed tabId and waits for each export to finish before navigating.
-  async function runSiteBulkExport({ tabId, frameId, kind, items, options, signal, chatFromTab, startExport, waitExport, onProgress }) {
+  function waitForTabExport(opts) {
+    return createTabExportWaiter(opts).promise;
+  }
+
+  // Sequential DOM-site bulk runner: binds to a fixed tabId, registers waiter BEFORE startExport, matches jobId.
+  async function runSiteBulkExport({ tabId, frameId, kind, items, options, signal, chatFromTab, startExport, prepareWait, waitExport, onProgress }) {
     let doneCount = 0, failCount = 0;
     const failures = [];
     for (let i = 0; i < items.length; i++) {
@@ -278,13 +401,21 @@
         return { state: "cancelled", doneCount, failCount, failures };
       }
       const item = items[i];
+      const jobId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `job-${i}-${Date.now()}`;
       onProgress?.("running", `${i + 1}/${items.length}: ${item.title || "Untitled"}`, i / items.length);
+      let waiter = null;
       try {
         const transcript = await chatFromTab(tabId, frameId, item, kind);
         if (signal?.aborted) return { state: "cancelled", doneCount, failCount, failures };
-        const started = await startExport(tabId, { ...options, scope: "current", transcript });
-        if (!started?.started) throw new Error(started?.error || "Could not start export");
-        const outcome = await waitExport(tabId, signal);
+        // Register listener BEFORE startExport so synchronous completions cannot be missed.
+        waiter = prepareWait ? prepareWait(tabId, signal, jobId) : null;
+        const started = await startExport(tabId, { ...options, scope: "current", transcript, jobId });
+        if (!started?.started) {
+          waiter?.cancel();
+          waiter?.promise?.catch(() => {});
+          throw new Error(started?.error || "Could not start export");
+        }
+        const outcome = waiter ? await waiter.promise : await waitExport(tabId, signal, jobId);
         if (outcome.state === "cancelled") {
           return { state: "cancelled", doneCount, failCount, failures };
         }
@@ -295,11 +426,15 @@
           doneCount++;
         }
       } catch (error) {
+        waiter?.cancel();
+        waiter?.promise?.catch(() => {});
         if (signal?.aborted || error?.name === "AbortError") {
           return { state: "cancelled", doneCount, failCount, failures };
         }
         failCount++;
         failures.push({ id: item.id, error: error?.message || "failed" });
+      } finally {
+        waiter?.cancel();
       }
     }
     const state = failCount && !doneCount ? "error" : "done";
@@ -309,12 +444,17 @@
   const api = {
     SITE_BULK,
     CANDIDATES,
+    CANDIDATE_DOM_SELECTORS,
     matchCandidateUrl,
     hasHostPermission,
     canInjectActiveTab,
+    requestCandidatePermission,
+    readVisibleCandidateDom,
     parseAiStudioJson,
     parseOpenRouterExport,
     parseLocalImport,
+    exportLocalJson,
+    createTabExportWaiter,
     waitForTabExport,
     runSiteBulkExport
   };

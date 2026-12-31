@@ -26,6 +26,16 @@
     "https://chat.mistral.ai/*",
     "https://www.perplexity.ai/*"
   ],
+  "optional_host_permissions": [
+    "https://copilot.microsoft.com/*",
+    "https://aistudio.google.com/*",
+    "https://poe.com/*",
+    "https://huggingface.co/chat/*",
+    "https://openrouter.ai/chat/*",
+    "https://kimi.moonshot.cn/*",
+    "https://kimi.com/*",
+    "https://www.kimi.com/*"
+  ],
   "background": {
     "service_worker": "src/background.js"
   },

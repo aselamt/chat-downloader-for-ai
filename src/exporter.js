@@ -215,8 +215,9 @@
     document.getElementById("chatgpt-export-status")?.remove();
 
     const controller = new AbortController();
+    const jobId = typeof options?.jobId === "string" && options.jobId ? options.jobId : null;
     const notify = (state, message, fraction = null, extra = {}) => {
-      try { chrome.runtime.sendMessage({ type: "csi-progress", state, message, fraction, ...extra }).catch(() => {}); } catch {}
+      try { chrome.runtime.sendMessage({ type: "csi-progress", state, message, fraction, ...(jobId ? { jobId } : {}), ...extra }).catch(() => {}); } catch {}
     };
     let paused = false;
     let pausedMs = 0;

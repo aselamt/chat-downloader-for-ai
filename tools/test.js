@@ -2430,9 +2430,9 @@ print("ok")`, ...paths]).toString().trim();
     assert.ok(html.includes('id="local-json"') && html.includes('id="import-json"'), "local JSON import UI exists");
     assert.ok(html.includes('src="src/zip.js"') && html.includes('src/core.js"'), "sidepanel loads core & zip for offline import");
     const sp = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
-    assert.ok(sp.includes('"src/attachments.js"') && sp.includes("runSiteBulkExport") && sp.includes("waitForTabExport"));
+    assert.ok(sp.includes('"src/attachments.js"') && sp.includes("runSiteBulkExport") && sp.includes("createTabExportWaiter"));
     assert.ok(sp.includes("noGallery = site || Boolean(provider)"));
-    assert.ok(sp.includes("parseLocalImport") && sp.includes("core.exportConversation"), "local import uses real exporter");
+    assert.ok(sp.includes("exportLocalJson"), "local import uses exportLocalJson");
     const bg = fs.readFileSync(path.join(root, "src/background.js"), "utf8");
     assert.ok(bg.includes('"src/attachments.js"'));
     const mgr = fs.readFileSync(path.join(root, "src/manager.js"), "utf8");
@@ -2593,9 +2593,151 @@ print("ok")`, ...paths]).toString().trim();
     ]) {
       const check = bulk.canInjectActiveTab(url, manifest);
       assert.strictEqual(check.allowed, false, url);
-      assert.strictEqual(check.reason, "missing_host_permission_and_activeTab", url);
+      assert.strictEqual(check.reason, "optional_permission_required", url);
+      assert.ok(check.optionalOrigin, `${url} has narrow optionalOrigin`);
     }
     assert.strictEqual(bulk.canInjectActiveTab("https://claude.ai/chat/1", manifest).allowed, true);
+  });
+
+  await test("P5-r2.1: Pre-registered waiter catches synchronous completion, filters same-tab jobId & cleans up on failure", async () => {
+    let listeners = [];
+    const addListener = fn => listeners.push(fn);
+    const removeListener = fn => { listeners = listeners.filter(x => x !== fn); };
+    const cancelled = [];
+
+    // 1) Synchronous completion emitted BEFORE startExport resolves + unrelated same-tab event ignored
+    const syncRes = await bulk.runSiteBulkExport({
+      tabId: 10,
+      frameId: 0,
+      kind: "gemini",
+      items: [{ id: "sync1", title: "Sync Chat" }],
+      options: { formats: ["md"] },
+      signal: new AbortController().signal,
+      chatFromTab: async () => ({ conversation_id: "sync1", title: "Sync Chat", mapping: {} }),
+      prepareWait: (tabId, signal, jobId) => bulk.createTabExportWaiter({
+        tabId, jobId, signal, addListener, removeListener, sendCancel: tid => cancelled.push(tid), timeoutMs: 2000
+      }),
+      startExport: async (tabId, opts) => {
+        // Emit unrelated event on the SAME tab first — must be ignored
+        for (const fn of [...listeners]) fn({ type: "csi-progress", state: "error", jobId: "other-job", message: "unrelated" }, { tab: { id: tabId } });
+        // Now emit matching synchronous completion BEFORE returning
+        for (const fn of [...listeners]) fn({ type: "csi-progress", state: "done", jobId: opts.jobId, failed: [] }, { tab: { id: tabId } });
+        return { started: true };
+      }
+    });
+    assert.strictEqual(syncRes.state, "done");
+    assert.strictEqual(syncRes.doneCount, 1);
+    assert.strictEqual(syncRes.failCount, 0);
+    assert.strictEqual(listeners.length, 0, "listener cleaned up after synchronous completion");
+
+    // 2) startExport failure cleans up waiter listener cleanly
+    const failRes = await bulk.runSiteBulkExport({
+      tabId: 10,
+      frameId: 0,
+      kind: "gemini",
+      items: [{ id: "fail1", title: "Fail Chat" }],
+      options: { formats: ["md"] },
+      signal: new AbortController().signal,
+      chatFromTab: async () => ({ conversation_id: "fail1", title: "Fail Chat", mapping: {} }),
+      prepareWait: (tabId, signal, jobId) => bulk.createTabExportWaiter({
+        tabId, jobId, signal, addListener, removeListener, sendCancel: tid => cancelled.push(tid), timeoutMs: 2000
+      }),
+      startExport: async () => ({ started: false, error: "busy" })
+    });
+    assert.strictEqual(failRes.state, "error");
+    assert.strictEqual(failRes.failCount, 1);
+    assert.strictEqual(listeners.length, 0, "listener cleaned up after startExport failure");
+  });
+
+  await test("P5-r2.2: Local JSON import enforces encryption, rejects folder/PDF, masks fileName, zips single code & rejects empty", async () => {
+    const sample = JSON.stringify({
+      title: "Secret alice@example.com",
+      messages: [
+        { role: "user", content: "Show code" },
+        { role: "assistant", content: "```js\nconsole.log(1);\n```", model: "test/m1" }
+      ]
+    });
+    const password = "strong-test-password-123";
+
+    // Reject folder & PDF loudly
+    await assert.rejects(() => bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json", options: { saveMode: "folder", formats: ["md"] }, core, zip, formats, t
+    }), /Folder save mode/i);
+    await assert.rejects(() => bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json", options: { saveMode: "zip", formats: ["md", "pdf"] }, core, zip, formats, t
+    }), /PDF/i);
+
+    // Reject short password when encrypted
+    await assert.rejects(() => bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json", options: { saveMode: "zip", formats: ["md"], encrypted: true }, password: "short", core, zip, formats, t
+    }), /12 characters/i);
+
+    // Encrypted export produces neutral .csi and decrypts cleanly
+    const enc = await bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json",
+      options: { saveMode: "zip", formats: ["md"], encrypted: true, fileName: "Secret-alice@example.com" },
+      password, core, zip, formats, t
+    });
+    assert.match(enc.filename, /^archive-[0-9a-f]{8}\.csi$/);
+    assert.ok(!enc.filename.includes("Secret") && !enc.filename.includes("alice"));
+    const decZip = await formats.crypt(new Uint8Array(await enc.blob.arrayBuffer()), password, true);
+    assert.ok(decZip.size > 0);
+
+    // Masking hides email in unencrypted filename
+    const masked = await bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json",
+      options: { saveMode: "zip", formats: ["md"], mask: true, fileName: "note-alice@example.com" },
+      core, zip, formats, t
+    });
+    assert.ok(!masked.filename.includes("alice@example.com"), "email masked in output filename");
+
+    // Single code format is zipped, NEVER named .code
+    const codeOut = await bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json",
+      options: { saveMode: "zip", formats: ["code"] },
+      core, zip, formats, t
+    });
+    assert.ok(codeOut.filename.endsWith(".zip") && !codeOut.filename.endsWith(".code"));
+
+    // Empty output rejected loudly
+    await assert.rejects(() => bulk.exportLocalJson({
+      fileText: sample, fileName: "chat.json",
+      options: { saveMode: "zip", formats: ["md"] },
+      core: { exportConversation: async () => ({ entries: [], title: "Empty" }), fileName: () => "x" },
+      zip, formats, t
+    }), /no output files/i);
+
+    // Verify sidepanel.js delegates #import-json to exportLocalJson
+    const sp = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    assert.ok(sp.includes("exportLocalJson") && sp.includes("prepareWait"), "sidepanel wires exportLocalJson and prepareWait");
+  });
+
+  await test("P5-r2.3: Narrow optional_host_permissions request & conservative visible DOM reader", async () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+    assert.deepStrictEqual([...manifest.permissions].sort(), ["alarms", "contextMenus", "scripting", "sidePanel", "storage"]);
+    assert.strictEqual(manifest.host_permissions.length, 12);
+    assert.ok(Array.isArray(manifest.optional_host_permissions) && manifest.optional_host_permissions.includes("https://huggingface.co/chat/*"));
+
+    const requested = [];
+    const req = await bulk.requestCandidatePermission("https://huggingface.co/chat/conv/1", {
+      request: async arg => { requested.push(arg); return true; }
+    });
+    assert.strictEqual(req.granted, true);
+    assert.deepStrictEqual(requested, [{ origins: ["https://huggingface.co/chat/*"] }]);
+    const nonCand = await bulk.requestCandidatePermission("https://example.com/", { request: async () => true });
+    assert.strictEqual(nonCand.granted, false);
+
+    // Conservative DOM reader extracts visible turns & returns null when empty
+    const fakeDoc = {
+      title: "Copilot Demo",
+      querySelectorAll: () => [
+        { matches: s => s.includes("user-message"), innerText: "Hello Copilot", textContent: "Hello Copilot" },
+        { matches: s => s.includes("ai-message"), innerText: "Hello User", textContent: "Hello User" }
+      ]
+    };
+    const conv = bulk.readVisibleCandidateDom(fakeDoc, "https://copilot.microsoft.com/chats/1");
+    assert.ok(conv && Object.keys(conv.mapping).length === 2 && conv.source.tag === "copilot");
+    assert.strictEqual(bulk.readVisibleCandidateDom({ querySelectorAll: () => [] }, "https://copilot.microsoft.com/chats/1"), null);
   });
 
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);

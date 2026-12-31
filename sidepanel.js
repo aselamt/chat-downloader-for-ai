@@ -497,32 +497,20 @@ $("#import-json")?.addEventListener("click", async () => {
   try {
     const file = $("#local-json")?.files?.[0];
     if (!file) { $("#local-json")?.click(); return; }
-    const data = JSON.parse(await file.text());
-    const conversation = globalThis.__csi.bulk.parseLocalImport(data, file.name.replace(/\.json$/i, ""));
-    const options = currentOptions();
-    const formats = options.formats.filter(f => f !== "pdf");
-    if (!formats.length) throw new Error(t("errNoFormat"));
-    const result = await globalThis.__csi.core.exportConversation({
-      id: conversation.conversation_id,
-      ctx: { client: null, t, lang: uiLang, status() {} },
-      opts: { ...options, formats, attachments: false, gallery: false },
-      conversation
+    const { blob, filename } = await globalThis.__csi.bulk.exportLocalJson({
+      fileText: await file.text(),
+      fileName: file.name,
+      options: currentOptions(),
+      password: $("#password")?.value || "",
+      core: globalThis.__csi.core,
+      zip: globalThis.__csi.zip,
+      formats: globalThis.__csi.formats,
+      t,
+      uiLang
     });
-    const base = globalThis.__csi.core.fileName(options.fileName, {
-      title: result.title, id: conversation.conversation_id, site: conversation.source.tag,
-      date: new Date().toLocaleDateString("sv")
-    });
-    let blob, name;
-    if (result.entries.length === 1) {
-      blob = new Blob([result.entries[0].data], { type: "application/octet-stream" });
-      name = `${base}.${formats[0]}`;
-    } else {
-      blob = await globalThis.__csi.zip.createZip(result.entries);
-      name = `${base}.zip`;
-    }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = name;
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     setStatus(t("statusDoneFile"));
@@ -660,8 +648,9 @@ form.addEventListener("submit", async event => {
             });
             return result;
           },
-          waitExport: (id, sig) => globalThis.__csi.bulk.waitForTabExport({
+          prepareWait: (id, sig, jobId) => globalThis.__csi.bulk.createTabExportWaiter({
             tabId: id,
+            jobId,
             signal: sig,
             addListener: fn => chrome.runtime.onMessage.addListener(fn),
             removeListener: fn => chrome.runtime.onMessage.removeListener(fn),
