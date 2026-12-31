@@ -167,7 +167,8 @@
     const provider = transcript ? null : siteProvider();
     const idPattern = provider ? CHAT_ID : UUID;
     const opts = {
-      tags: String(options.tags || "").slice(0,180), mask: Boolean(options.mask), pdfStyle: options.pdfStyle,
+      tags: String(options.tags || "").slice(0,180), mask: Boolean(options.mask),
+      pdfStyle: options?.pdfStyle === "book" || options?.pdfStyle === "compact" ? options.pdfStyle : "standard",
       scope: !transcript && ["all", "choose"].includes(options?.scope) ? options.scope : "current",
       formats: core.FORMATS.filter(format => options?.formats?.includes(format)),
       attachments: !transcript && !provider && options?.attachments !== false,
@@ -207,8 +208,19 @@
       try { chrome.runtime.sendMessage({ type: "csi-progress", state, message, fraction, ...extra }).catch(() => {}); } catch {}
     };
     let paused = false;
+    let pausedMs = 0;
+    let lastProgress = { message: t("statusPreparing"), fraction: null };
     const checkpoint = async () => {
-      while (paused) await core.sleepFor(200, controller.signal);
+      if (paused) {
+        const pausedAt = performance.now();
+        notify("running", lastProgress.message, lastProgress.fraction, { paused: true });
+        try {
+          while (paused) await core.sleepFor(200, controller.signal);
+        } finally {
+          pausedMs += performance.now() - pausedAt;
+        }
+        notify("running", lastProgress.message, lastProgress.fraction, { paused: false });
+      }
       controller.signal.throwIfAborted();
     };
     const onPanelMessage = message => {
@@ -269,10 +281,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
     document.body.append(host);
 
     const update = (message, fraction = null) => {
+      lastProgress = { message, fraction };
       status.textContent = message;
       if (typeof fraction === "number") progress.value = Math.min(1, Math.max(0, fraction));
       else progress.removeAttribute("value");
-      notify("running", message, fraction);
+      notify("running", message, fraction, { paused });
     };
 
     function offerFile(blob, filename, markdown) {
@@ -464,7 +477,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         await checkpoint();
         const item = conversations[i];
         const label = item.title || t("renderUntitled");
-        update(t("statusBulk", [String(i + 1), String(conversations.length), label]), i / conversations.length);
+        const startFraction = i / conversations.length;
+        const startPct = Math.round(startFraction * 100);
+        const startEta = i > 0 ? Math.max(0, Math.round((performance.now() - start - pausedMs) / 1000 * (1 / startFraction - 1))) : null;
+        const startPrefix = startEta === null ? `${startPct}%` : `${startPct}% · ≈ ${startEta}s`;
+        update(`${startPrefix} · ${t("statusBulk", [String(i + 1), String(conversations.length), label])}`, startFraction);
         let pending;
         try {
           let conversation = transcript;
@@ -508,10 +525,11 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         }
         if (pending && (downloadFormats.length || opts.gallery) && (folder || bytes >= limit || entries.length >= 60000)) await flush(false);
         const fraction = (i + 1) / conversations.length;
-        const seconds = Math.round((performance.now() - start) / 1000 * (1 / fraction - 1));
+        const seconds = Math.max(0, Math.round((performance.now() - start - pausedMs) / 1000 * (1 / fraction - 1)));
         update(`${Math.round(fraction * 100)}% · ≈ ${seconds}s`, fraction);
         await core.sleepFor(250, controller.signal);
       }
+      await checkpoint();
       if (opts.formats.includes("pdf") && printItems.length) await openPrint(printItems);
       if (downloadFormats.length || opts.gallery) await flush(true);
       finish(doneMessage(), []);

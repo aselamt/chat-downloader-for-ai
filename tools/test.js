@@ -943,5 +943,488 @@ print("ok")`, ...paths]).toString().trim();
     assert.deepStrictEqual([...(singleDone.exported || [])], [], "unverified single download checkpoints nothing");
   });
 
+  console.log("P2 preview, estimate, progress, pause/resume, profiles, history, PDF, schedule & shortcuts");
+  function makeManagerHarness({ lang = "en", url = "https://chatgpt.com/", initialStorage = {}, opts = {}, conversations = [], messagesData = null, listReady = true, msgReady = true } = {}) {
+    const vm = require("vm");
+    const store = structuredClone(initialStorage);
+    const storageListeners = [];
+    const runtimeListeners = [];
+    const docListeners = {};
+    const alarms = new Map();
+    const sentTabs = [];
+    const statuses = [];
+    const elements = new Map();
+    const appliedSettings = [];
+    let activeTab = { id: 10, url };
+    let currentOpts = {
+      scope: "choose", formats: ["md"], attachments: true, textMode: "1", steps: false, obsidian: false,
+      gallery: false, saveMode: "zip", incremental: false, messagesOnly: false, toc: false,
+      fileName: "", partMB: 128, tags: "", pdfStyle: "standard", mask: false, encrypted: false,
+      ...opts
+    };
+    const mkEl = (id = "") => {
+      const el = {
+        id, value: "", textContent: "", hidden: false, disabled: false, dataset: {}, children: [], files: [],
+        _ev: {},
+        addEventListener(ev, fn) { (this._ev[ev] ||= []).push(fn); },
+        async dispatch(ev, eventObj = {}) {
+          const handlers = this._ev[ev] || [];
+          for (const fn of handlers) await fn({ target: this, preventDefault() { eventObj.defaultPrevented = true; }, ...eventObj });
+        },
+        dispatchEvent(ev) { return this.dispatch(ev.type || ev); },
+        click() { return this.dispatch("click"); },
+        focus() { this._focused = true; },
+        replaceChildren(...kids) { this.children = kids; },
+        append(...kids) { this.children.push(...kids); }
+      };
+      return el;
+    };
+    for (const id of [
+      "unlock", "locked", "password", "pause", "progress", "preview", "estimate",
+      "pick-list", "pick-all", "pick-none", "msg-list", "msg-all", "msg-answers", "msg-prompts", "msg-none",
+      "resume", "retry", "profiles", "history", "scheduled", "interval", "profile",
+      "save-profile", "apply-profile", "delete-profile", "clear-history", "schedule"
+    ]) elements.set(id, mkEl(id));
+    elements.get("interval").value = "0";
+    elements.get("progress").hidden = true;
+    elements.get("pause").hidden = true;
+
+    const form = mkEl("export-form");
+    form.elements = {
+      scope: { value: currentOpts.scope },
+      incremental: { checked: currentOpts.incremental }
+    };
+    const button = mkEl("download");
+    const selected = new Set(conversations.map(c => c.id));
+    const selectedMessages = new Set((messagesData?.items || []).map(m => m.id));
+    const sandbox = {
+      console, URL, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Promise, Set, Map,
+      Event: class Event { constructor(type) { this.type = type; } },
+      Option: class Option { constructor(text, value) { this.text = text; this.value = value; } },
+      setTimeout, clearTimeout,
+      uiLang: lang,
+      t,
+      __csi: { formats: require(path.join(root, "src/formats.js")) },
+      form,
+      button,
+      get tab() { return activeTab; },
+      setTabObj(next) { activeTab = next; },
+      get conversations() { return conversations; },
+      setConversations(next) { conversations = next; },
+      get listState() { return listReady ? "ready" : "error"; },
+      listError: "list fail",
+      selected,
+      get messages() { return messagesData; },
+      get messageState() { return msgReady ? "ready" : "error"; },
+      messageError: "msg fail",
+      selectedMessages,
+      setOpts(patch) { currentOpts = { ...currentOpts, ...patch }; },
+      currentOptions: () => ({ ...currentOpts }),
+      applySettings: s => { appliedSettings.push(s); currentOpts = { ...currentOpts, ...s }; },
+      renderList: () => {},
+      refresh: () => {},
+      loadList: async () => {},
+      loadMessages: async () => {},
+      setStatus: (msg, err = false) => statuses.push({ msg, err }),
+      hasList: kind => kind === "chat" || kind === "share" || kind === "site",
+      pageKind: target => {
+        try {
+          const u = new URL(target?.url);
+          if (u.hostname === "chatgpt.com") return /\/c\//.test(u.pathname) ? "chat" : "site";
+          if (providers.forUrl(target.url)) return "site";
+        } catch {}
+        return "other";
+      },
+      listSourceOf: target => {
+        try { return new URL(target.url).hostname === "chatgpt.com" ? "chatgpt" : providers.forUrl(target.url)?.key || null; }
+        catch { return null; }
+      },
+      $: sel => {
+        const id = sel.replace(/^#/, "");
+        if (!elements.has(id)) elements.set(id, mkEl(id));
+        return elements.get(id);
+      },
+      document: {
+        createElement: tag => mkEl(tag),
+        querySelectorAll: () => [],
+        addEventListener: (ev, fn) => (docListeners[ev] ||= []).push(fn)
+      },
+      chrome: {
+        storage: {
+          local: {
+            get: async keys => {
+              if (typeof keys === "string") return { [keys]: store[keys] };
+              const out = {};
+              for (const k of keys) if (k in store) out[k] = store[k];
+              return out;
+            },
+            set: async obj => {
+              const changes = {};
+              for (const [k, v] of Object.entries(obj)) {
+                changes[k] = { oldValue: store[k], newValue: v };
+                store[k] = structuredClone(v);
+              }
+              for (const fn of storageListeners) fn(changes);
+            },
+            remove: async key => {
+              const changes = { [key]: { oldValue: store[key] } };
+              delete store[key];
+              for (const fn of storageListeners) fn(changes);
+            }
+          },
+          onChanged: { addListener: fn => storageListeners.push(fn) }
+        },
+        alarms: {
+          create: async (name, info) => { alarms.set(name, info); },
+          clear: async name => { alarms.delete(name); }
+        },
+        tabs: {
+          sendMessage: async (id, msg) => { sentTabs.push({ id, msg }); }
+        },
+        runtime: {
+          onMessage: { addListener: fn => runtimeListeners.push(fn) }
+        }
+      }
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(fs.readFileSync(path.join(root, "src/manager.js"), "utf8"), sandbox, { filename: "src/manager.js" });
+    return {
+      sandbox, store, elements, form, button, statuses, alarms, sentTabs, appliedSettings, selected, selectedMessages,
+      emitRuntime: (m, sender) => runtimeListeners.forEach(fn => fn(m, sender)),
+      emitKey: ev => {
+        const event = { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, repeat: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...ev };
+        for (const fn of docListeners.keydown || []) fn(event);
+        return event;
+      }
+    };
+  }
+
+  function makeBackgroundHarness({ initialStorage = {}, openTabs = [] } = {}) {
+    const vm = require("vm");
+    const store = structuredClone(initialStorage);
+    let alarmHandler = null;
+    let messageHandler = null;
+    const exportedCalls = [];
+    const sandbox = {
+      console, URL, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Promise, Set, Map,
+      crypto: require("crypto").webcrypto, setTimeout, clearTimeout,
+      __csi: {},
+      importScripts: (...files) => {
+        for (const f of files) vm.runInNewContext(fs.readFileSync(path.join(root, "src", f), "utf8"), sandbox, { filename: `src/${f}` });
+      },
+      chrome: {
+        runtime: {
+          id: "ext-test",
+          onInstalled: { addListener() {} },
+          onStartup: { addListener() {} },
+          onMessage: { addListener: fn => { messageHandler = fn; } },
+          getURL: p => `chrome-extension://ext-test/${p}`
+        },
+        sidePanel: { setPanelBehavior: async () => {}, open: async () => {} },
+        contextMenus: { removeAll: cb => cb?.(), create() {}, onClicked: { addListener() {} } },
+        commands: { onCommand: { addListener() {} } },
+        alarms: {
+          get: async () => null,
+          create: async () => {},
+          onAlarm: { addListener: fn => { alarmHandler = fn; } }
+        },
+        tabs: {
+          query: async ({ url }) => openTabs.filter(tab => tab.url.startsWith(url.replace(/\*$/, ""))),
+          create: async () => {}
+        },
+        scripting: {
+          executeScript: async ({ files, func, args }) => {
+            if (files) return [];
+            exportedCalls.push(args[0]);
+            return [{ result: { started: true } }];
+          }
+        },
+        storage: {
+          local: {
+            get: async keys => {
+              if (typeof keys === "string") return { [keys]: store[keys] };
+              const out = {};
+              for (const k of keys) if (k in store) out[k] = store[k];
+              return out;
+            },
+            set: async obj => {
+              for (const [k, v] of Object.entries(obj)) store[k] = structuredClone(v);
+            }
+          }
+        },
+        i18n: { getMessage: t }
+      }
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(fs.readFileSync(path.join(root, "src/background.js"), "utf8"), sandbox, { filename: "src/background.js" });
+    return {
+      store, exportedCalls,
+      sendProgress: (m, sender = { id: "ext-test", tab: { id: 1 }, url: "https://chatgpt.com/c/123" }) => messageHandler(m, sender, () => {}),
+      fireAlarm: async (name = "backup") => { await alarmHandler({ name }); }
+    };
+  }
+
+  await test("P2.1: preview shows selected chat/messages, output formats, masking and truncation", async () => {
+    const messagesData = {
+      assistant: "ChatGPT",
+      items: [
+        { id: "m1", role: "user", preview: "Email me at alice@example.com", images: 0 },
+        { id: "m2", role: "assistant", preview: "", images: 1 },
+        { id: "m3", role: "user", preview: "SECRET UNSELECTED", images: 0 }
+      ]
+    };
+    const h = makeManagerHarness({ opts: { scope: "current", messagesOnly: true, formats: ["md", "html"], mask: true, toc: true }, messagesData });
+    h.selectedMessages.delete("m3");
+    await h.elements.get("preview").click();
+    const out = h.elements.get("estimate").textContent;
+    assert.ok(out.includes("MD, HTML"), `formats shown: ${out}`);
+    assert.ok(out.includes("TOC") && out.includes("Masked"), `flags shown: ${out}`);
+    assert.ok(!out.includes("alice@example.com"), `email masked: ${out}`);
+    assert.ok(out.includes("m2") === false && out.includes("[" + t("renderImage") + "]"), `image-only placeholder shown: ${out}`);
+    assert.ok(!out.includes("SECRET UNSELECTED"), `unselected message omitted: ${out}`);
+
+    // Bulk truncation > 100
+    const many = Array.from({ length: 105 }, (_, i) => ({ id: `c-${i}`, title: `Chat ${i}` }));
+    const hBulk = makeManagerHarness({ opts: { scope: "choose", formats: ["md"] }, conversations: many });
+    await hBulk.elements.get("preview").click();
+    const bulkOut = hBulk.elements.get("estimate").textContent;
+    assert.ok(bulkOut.includes("105/105"), `count shown: ${bulkOut}`);
+    assert.ok(bulkOut.includes("(+5)"), `truncation count shown: ${bulkOut}`);
+  });
+
+  await test("P2.2: size and duration estimate updates automatically on selection/format changes and notes approximate", async () => {
+    const convs = Array.from({ length: 4 }, (_, i) => ({ id: `c-${i}`, title: `Chat ${i}` }));
+    const h = makeManagerHarness({ opts: { scope: "choose", formats: ["md"] }, conversations: convs });
+    const est1 = h.elements.get("estimate").textContent;
+    assert.ok(est1.includes("≈") && /approximate/i.test(est1), `marked approximate: ${est1}`);
+    assert.ok(est1.includes("128 KB") && est1.includes("6s"), `4 chats × 1 format: ${est1}`);
+
+    // Change formats to 2 -> doubles KB
+    h.sandbox.setOpts({ formats: ["md", "html"] });
+    await h.form.dispatch("change");
+    const est2 = h.elements.get("estimate").textContent;
+    assert.ok(est2.includes("256 KB"), `4 chats × 2 formats: ${est2}`);
+
+    // Deselect 2 chats -> halves KB and duration
+    h.selected.delete("c-2");
+    h.selected.delete("c-3");
+    await h.elements.get("pick-list").dispatch("change");
+    const est3 = h.elements.get("estimate").textContent;
+    assert.ok(est3.includes("128 KB") && est3.includes("3s"), `2 chats × 2 formats: ${est3}`);
+  });
+
+  await test("P2.3: bulk progress reports percentage and ETA with paused time excluded", async () => {
+    const c1 = "10000000-0000-0000-0000-000000000001";
+    const c2 = "20000000-0000-0000-0000-000000000002";
+    const c3 = "30000000-0000-0000-0000-000000000003";
+    const chats = {
+      [c1]: makeChat(c1, "First", "a"),
+      [c2]: makeChat(c2, "Second", "b"),
+      [c3]: makeChat(c3, "Third", "c")
+    };
+    const selection = [
+      { id: c1, title: "First", update_time: "2026-01-01T00:00:00Z" },
+      { id: c2, title: "Second", update_time: "2026-01-02T00:00:00Z" },
+      { id: c3, title: "Third", update_time: "2026-01-03T00:00:00Z" }
+    ];
+    const h = makeExporterHarness({ chats });
+    h.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md"], saveMode: "folder", sourceKey: "chatgpt", profile: "pProg" });
+    const done = await h.waitDone();
+    assert.strictEqual(done.state, "done");
+    const running = h.messages.filter(m => m.type === "csi-progress" && m.state === "running" && typeof m.fraction === "number");
+    assert.ok(running.some(m => /\d+%/.test(m.message) && /≈ \d+s/.test(m.message)), "percentage and ETA reported");
+    for (const m of running) assert.ok(m.fraction >= 0 && m.fraction <= 1, `fraction clamped: ${m.fraction}`);
+    assert.ok(running.some(m => m.message.includes("100%")), "reaches 100%");
+  });
+
+  await test("P2.4: pause and resume preserve completed chats; cancel stops cleanly", async () => {
+    const c1 = "40000000-0000-0000-0000-000000000001";
+    const c2 = "50000000-0000-0000-0000-000000000002";
+    const chats = { [c1]: makeChat(c1, "Alpha", "1"), [c2]: makeChat(c2, "Beta", "2") };
+    const selection = [
+      { id: c1, title: "Alpha", update_time: "2026-01-01T00:00:00Z" },
+      { id: c2, title: "Beta", update_time: "2026-01-02T00:00:00Z" }
+    ];
+    let pausedOnce = false;
+    const h = makeExporterHarness({
+      chats,
+      onProgress: (msg, { sendToPanel }) => {
+        if (!pausedOnce && msg.type === "csi-progress" && msg.message.includes("50%")) {
+          pausedOnce = true;
+          sendToPanel({ type: "csi-pause", paused: true });
+          setTimeout(() => sendToPanel({ type: "csi-pause", paused: false }), 400);
+        }
+      }
+    });
+    h.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md"], saveMode: "folder", sourceKey: "chatgpt", profile: "pPR" });
+    const done = await h.waitDone();
+    assert.strictEqual(done.state, "done");
+    assert.ok(h.messages.some(m => m.paused === true), "paused state notified");
+    assert.strictEqual(h.messages.flatMap(m => m.checkpoint || []).length, 2, "both chats saved after pause/resume");
+
+    // Verify manager.js pause button label syncs across tabs
+    const mh = makeManagerHarness();
+    mh.elements.get("progress").hidden = false;
+    mh.elements.get("pause").hidden = false;
+    await mh.elements.get("pause").click();
+    assert.strictEqual(mh.elements.get("pause").textContent, "Resume");
+    mh.sandbox.setTabObj({ id: 20, url: "https://chatgpt.com/" });
+    mh.sandbox.__csiManagerSync();
+    assert.strictEqual(mh.elements.get("pause").textContent, "Pause");
+  });
+
+  await test("P2.5: named profiles save, load and delete without persisting passwords", async () => {
+    const h = makeManagerHarness({ opts: { formats: ["md", "txt"], tags: "work", encrypted: true } });
+    h.elements.get("password").value = "super-secret-password-123";
+    h.elements.get("profile").value = "Work";
+    await h.elements.get("save-profile").click();
+    assert.strictEqual(h.store.profiles.length, 1);
+    assert.strictEqual(h.store.profiles[0].name, "Work");
+    assert.ok(!("password" in h.store.profiles[0].options), "no password key stored");
+    assert.ok(!JSON.stringify(h.store.profiles).includes("super-secret"), "no secret value stored");
+
+    // Apply existing profile
+    h.sandbox.setOpts({ formats: ["json"], tags: "" });
+    await h.elements.get("apply-profile").click();
+    assert.strictEqual(h.appliedSettings.length, 1);
+    assert.deepStrictEqual(h.appliedSettings[0].formats, ["md", "txt"]);
+
+    // Missing profile reports error
+    h.elements.get("profile").value = "Missing";
+    await h.elements.get("apply-profile").click();
+    assert.strictEqual(h.statuses.at(-1).err, true);
+
+    // Delete profile
+    h.elements.get("profile").value = "Work";
+    await h.elements.get("delete-profile").click();
+    assert.strictEqual(h.store.profiles.length, 0);
+  });
+
+  await test("P2.6: history distinguishes done, partial, error and cancelled and can be cleared", async () => {
+    const bg = makeBackgroundHarness();
+    bg.sendProgress({ type: "csi-progress", state: "done", failed: [] });
+    await core.sleepFor(5);
+    bg.sendProgress({ type: "csi-progress", state: "done", failed: ["c1"] });
+    await core.sleepFor(5);
+    bg.sendProgress({ type: "csi-progress", state: "error", failed: ["c1"] });
+    await core.sleepFor(5);
+    bg.sendProgress({ type: "csi-progress", state: "cancelled", failed: ["c1"] });
+    await core.sleepFor(5);
+    assert.deepStrictEqual(bg.store.history.map(x => x.state), ["cancelled", "error", "partial", "done"], "cancelled/error not downgraded to partial");
+
+    const mh = makeManagerHarness({ initialStorage: { history: bg.store.history } });
+    await core.sleepFor(10);
+    const items = mh.elements.get("history").children;
+    assert.deepStrictEqual(items.map(li => li.dataset.state), ["cancelled", "error", "partial", "done"]);
+    assert.ok(items.some(li => li.textContent.includes("Cancelled")));
+    assert.ok(items.some(li => li.textContent.includes("Partial")));
+    assert.ok(items.some(li => li.textContent.includes("Success")));
+    assert.ok(items.some(li => li.textContent.includes("Error")));
+
+    await mh.elements.get("clear-history").click();
+    await core.sleepFor(10);
+    assert.strictEqual(mh.store.history, undefined);
+    assert.strictEqual(mh.elements.get("history").children[0].dataset.state, "empty");
+  });
+
+  await test("P2.7: PDF layout selection is reflected in print HTML output", () => {
+    const doc = render.buildDocument({ title: "PrintStyle", current_node: "m1", mapping: { m1: { id: "m1", parent: null, message: user("Hello", "m1") } } }, { t, report: { attachments: [] }, includeSteps: false });
+    const std = render.toPrintHtml([{ doc, images: new Map() }], { t, lang: "en", pdfStyle: "standard" });
+    const compact = render.toPrintHtml([{ doc, images: new Map() }], { t, lang: "en", pdfStyle: "compact" });
+    const book = render.toPrintHtml([{ doc, images: new Map() }], { t, lang: "en", pdfStyle: "book" });
+    const unknown = render.toPrintHtml([{ doc, images: new Map() }], { t, lang: "en", pdfStyle: "weird" });
+    assert.ok(std.includes('data-pdf-style="standard"'));
+    assert.ok(unknown.includes('data-pdf-style="standard"'), "unknown normalizes to standard");
+    assert.ok(compact.includes('data-pdf-style="compact"') && compact.includes("font-size:9pt") && compact.includes("margin:9mm"));
+    assert.ok(book.includes('data-pdf-style="book"') && book.includes("size:A5") && book.includes("Georgia,serif"));
+  });
+
+  await test("P2.8: schedule can be set/cancelled within permission limits and constraints are visible", async () => {
+    const html = fs.readFileSync(path.join(root, "sidepanel.html"), "utf8");
+    assert.ok(html.includes('id="schedule-constraints"'), "visible schedule constraints element exists");
+
+    const mh = makeManagerHarness({ url: "https://chatgpt.com/", opts: { formats: ["md"], saveMode: "folder" } });
+    await core.sleepFor(10);
+    mh.elements.get("interval").value = "24";
+    await mh.elements.get("schedule").click();
+    assert.strictEqual(mh.statuses.at(-1).err, true, "folder mode rejected");
+
+    mh.sandbox.setOpts({ saveMode: "zip", formats: ["pdf"] });
+    await mh.elements.get("schedule").click();
+    assert.strictEqual(mh.statuses.at(-1).err, true, "PDF rejected");
+
+    mh.sandbox.setOpts({ saveMode: "zip", formats: ["md"], encrypted: true });
+    await mh.elements.get("schedule").click();
+    assert.strictEqual(mh.statuses.at(-1).err, true, "encrypted rejected");
+
+    mh.sandbox.setOpts({ saveMode: "zip", formats: ["md"], encrypted: false });
+    await mh.elements.get("schedule").click();
+    assert.strictEqual(mh.store.schedule.host, "chatgpt.com");
+    assert.strictEqual(mh.store.schedule.hours, 24);
+    assert.ok(mh.alarms.has("backup"));
+    assert.ok(!("password" in mh.store.schedule.options));
+
+    // Cancel schedule
+    mh.elements.get("interval").value = "0";
+    await mh.elements.get("schedule").click();
+    assert.strictEqual(mh.store.schedule, undefined);
+    assert.ok(!mh.alarms.has("backup"));
+
+    // Background alarm respects boundaries
+    const bgBad = makeBackgroundHarness({ initialStorage: { schedule: { host: "evil.example", hours: 24, options: { formats: ["md"] } } } });
+    await bgBad.fireAlarm("backup");
+    assert.strictEqual(bgBad.store.history[0].state, "skipped");
+
+    const bgNoTab = makeBackgroundHarness({ initialStorage: { schedule: { host: "chatgpt.com", hours: 24, options: { formats: ["md"] } } }, openTabs: [] });
+    await bgNoTab.fireAlarm("backup");
+    assert.strictEqual(bgNoTab.store.history[0].state, "no open tab");
+
+    const bgOk = makeBackgroundHarness({
+      initialStorage: { schedule: { host: "chatgpt.com", hours: 24, options: { formats: ["md"], saveMode: "folder", password: "nope" } } },
+      openTabs: [{ id: 7, url: "https://chatgpt.com/c/abc", discarded: false }]
+    });
+    await bgOk.fireAlarm("backup");
+    assert.strictEqual(bgOk.exportedCalls.length, 1);
+    assert.strictEqual(bgOk.exportedCalls[0].saveMode, "zip");
+    assert.strictEqual(bgOk.exportedCalls[0].scope, "all");
+    assert.ok(!("password" in bgOk.exportedCalls[0]));
+  });
+
+  await test("P2.9: keyboard shortcuts trigger download and pause actions with guards", async () => {
+    const mh = makeManagerHarness();
+    let dlClicks = 0;
+    let pauseClicks = 0;
+    mh.button.addEventListener("click", () => { dlClicks++; });
+    mh.elements.get("pause").addEventListener("click", () => { pauseClicks++; });
+
+    const e1 = mh.emitKey({ altKey: true, shiftKey: true, code: "KeyS" });
+    await core.sleepFor(5);
+    assert.strictEqual(dlClicks, 1);
+    assert.strictEqual(e1.defaultPrevented, true);
+
+    mh.button.disabled = true;
+    mh.emitKey({ altKey: true, shiftKey: true, code: "KeyS" });
+    await core.sleepFor(5);
+    assert.strictEqual(dlClicks, 1, "disabled button not clicked");
+
+    mh.button.disabled = false;
+    mh.emitKey({ altKey: true, shiftKey: true, code: "KeyS", repeat: true });
+    await core.sleepFor(5);
+    assert.strictEqual(dlClicks, 1, "repeat ignored");
+
+    // Pause hidden -> ignored
+    mh.emitKey({ altKey: true, shiftKey: true, code: "KeyP" });
+    await core.sleepFor(5);
+    assert.strictEqual(pauseClicks, 0);
+
+    // Progress and pause visible -> triggered
+    mh.elements.get("progress").hidden = false;
+    mh.elements.get("pause").hidden = false;
+    const e2 = mh.emitKey({ altKey: true, shiftKey: true, code: "KeyP" });
+    await core.sleepFor(10);
+    assert.strictEqual(pauseClicks, 1);
+    assert.strictEqual(e2.defaultPrevented, true);
+  });
+
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);
 })();

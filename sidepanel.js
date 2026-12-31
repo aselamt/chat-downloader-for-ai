@@ -448,9 +448,11 @@ function renderProgress() {
   box.dataset.state = entry.state;
   $("#progress-text").textContent = entry.message;
   const bar = $("#progress-bar");
-  if (typeof entry.fraction === "number") bar.value = entry.fraction; else bar.removeAttribute("value");
+  if (typeof entry.fraction === "number" && Number.isFinite(entry.fraction)) bar.value = Math.min(1, Math.max(0, entry.fraction));
+  else bar.removeAttribute("value");
   $("#pause").hidden = entry.state !== "running";
   $("#cancel").hidden = entry.state !== "running";
+  globalThis.__csiManagerSync?.();
 }
 
 function renderBackupInfo() {

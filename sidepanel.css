@@ -112,4 +112,12 @@ button.small:hover { background: var(--hover); }
 #manager .bar { flex-wrap: wrap; margin: 10px 0; }
 #manager select, .field select { color: inherit; background: var(--card); border: 1px solid var(--line); padding: 6px; border-radius: 8px; }
 #estimate, #history { display: block; max-height: 160px; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; font-size: 12px; }
-#estimate:not(:empty) { padding: 8px; margin-bottom: 10px; background: var(--card); }
+#estimate:not(:empty) { padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+#history { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+#history li { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 11.5px; }
+#history li[data-state="done"] { border-inline-start: 3px solid var(--badge); }
+#history li[data-state="partial"] { border-inline-start: 3px solid #d97706; }
+#history li[data-state="error"] { border-inline-start: 3px solid var(--error); color: var(--error); }
+#history li[data-state="cancelled"] { border-inline-start: 3px solid var(--muted); color: var(--muted); }
+#history li[data-state="empty"] { color: var(--muted); border-style: dashed; }
+#schedule-constraints { margin: 4px 0 6px; }

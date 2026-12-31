@@ -75,18 +75,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // A schedule only uses an existing signed-in tab. Never open a site or store a token.
+const SCHEDULE_HOSTS = new Set(["chatgpt.com", ...providers.all.flatMap(p => p.origins.map(o => { try { return new URL(o).hostname; } catch { return ""; } }).filter(Boolean))]);
 chrome.alarms.onAlarm.addListener(async alarm => {
   if (alarm.name !== "backup") return;
   const { schedule } = await chrome.storage.local.get("schedule");
   if (!schedule) return;
+  const opts = schedule.options || {};
+  if (!SCHEDULE_HOSTS.has(schedule.host) || opts.encrypted || opts.formats?.includes("pdf") || !opts.formats?.length) {
+    return record(schedule.host || "", "skipped");
+  }
   const tabs = await chrome.tabs.query({ url: "https://" + schedule.host + "/*" });
   const target = tabs.find(tab => !tab.discarded && (schedule.host === "chatgpt.com" || providers.forUrl(tab.url)));
   if (!target) return record(schedule.host, "no open tab");
   try {
     const dest = { tabId: target.id };
+    const safeOpts = { ...opts, scope: "all", saveMode: "zip", gallery: false, encrypted: false };
+    delete safeOpts.password;
     await chrome.scripting.executeScript({ target: dest, files: FILES });
-    const [{ result }] = await chrome.scripting.executeScript({ target: dest, func: opts => globalThis.chatGPTExporter(opts),
-      args: [{ ...schedule.options, scope: "all", saveMode: "zip", gallery: false }] });
+    const [{ result }] = await chrome.scripting.executeScript({ target: dest, func: o => globalThis.chatGPTExporter(o), args: [safeOpts] });
     if (!result?.started) await record(schedule.host, "skipped");
   } catch { await record(schedule.host, "error"); }
 });
@@ -109,5 +115,6 @@ chrome.runtime.onMessage.addListener((m, sender) => {
   if (m.state === "running") return;
   let host = "";
   try { host = new URL(sender.url).hostname; } catch {}
-  record(host, m.failed?.length ? "partial" : m.state);
+  const historyState = m.state === "done" && m.failed?.length ? "partial" : m.state;
+  record(host, historyState);
 });

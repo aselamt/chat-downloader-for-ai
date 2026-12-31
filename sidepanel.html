@@ -159,7 +159,7 @@
             <button type="button" class="small" id="resume" data-tool="Resume|Devam et"></button>
             <button type="button" class="small" id="retry" data-tool="Retry failed|Hatalıları tekrarla"></button>
           </div>
-          <output id="estimate"></output>
+          <output id="estimate" aria-live="polite"></output>
           <label class="field"><span data-tool="ZIP target per part (MiB)|ZIP parça hedefi (MiB)"></span>
             <input name="partMB" type="number" min="1" max="512" value="128"></label>
           <label class="field"><span data-tool="Tags (comma separated)|Etiketler (virgülle ayır)"></span><input name="tags" maxlength="180"></label>
@@ -178,6 +178,7 @@
           <label class="field"><span data-tool="Automatic full ZIP from this site’s open tab|Bu sitenin açık sekmesinden otomatik tam ZIP"></span>
             <select id="interval"><option value="0" data-tool="Off|Kapalı"></option><option value="24" data-tool="Daily|Günlük"></option><option value="168" data-tool="Weekly|Haftalık"></option></select></label>
           <button type="button" class="small" id="schedule" data-tool="Set schedule|Zamanlamayı kaydet"></button>
+          <small id="schedule-constraints" class="note" data-tool="Requires an open signed-in tab on a supported list site. ZIP only; no folder, PDF or password. No tokens are saved and no tabs are opened.|Desteklenen liste sitesinde açık ve oturum açılmış bir sekme gerekir. Yalnız ZIP; klasör, PDF veya parola kullanılamaz. Belirteç saklanmaz ve yeni sekme açılmaz."></small>
           <p id="scheduled" class="note"></p>
           <details><summary data-tool="History|Geçmiş"></summary><ol id="history"></ol>
             <button type="button" class="link" id="clear-history" data-tool="Clear history|Geçmişi sil"></button>

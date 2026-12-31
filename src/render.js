@@ -637,8 +637,9 @@ sup.fn a{font-size:7.5pt;color:#6b6b6b;text-decoration:none}.footnotes{font-size
 .sources{font-size:9pt;color:#555}.sources a{display:inline-block;margin:0 8px 4px 0;color:#2564c8}.sources .label{font-weight:600}.failed{color:#c33}`;
 
   function toPrintHtml(items, { t, lang, exportedAt, toc = false, pdfStyle }) {
-    const custom = pdfStyle === "book" ? "@page{size:A5;margin:16mm}body{font-family:Georgia,serif}" :
-      pdfStyle === "compact" ? "@page{margin:9mm}body{font-size:9pt;line-height:1.3}.msg{margin:6px 0}" : "";
+    const style = pdfStyle === "book" || pdfStyle === "compact" ? pdfStyle : "standard";
+    const custom = style === "book" ? "@page{size:A5;margin:16mm}body{font-family:Georgia,serif;line-height:1.55}" :
+      style === "compact" ? "@page{margin:9mm}body{font-size:9pt;line-height:1.3}.msg{margin:6px 0}" : "";
     const sections = items.map(({ doc, images }, index) => {
       const ctx = { t, print: true, toc, anchor: `msg-${index}-`, codeCard: printCodeCard, img: path => images?.get(path) || hrefFor(path) };
       const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`,
@@ -649,7 +650,7 @@ sup.fn a{font-size:7.5pt;color:#6b6b6b;text-decoration:none}.footnotes{font-size
     return `<!doctype html>
 <html lang="${escapeHtml(lang || "en")}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-<title>${escapeHtml(title)}</title><style>${PRINT_CSS}${custom}</style></head><body>
+<title>${escapeHtml(title)}</title><style>${PRINT_CSS}${custom}</style></head><body data-pdf-style="${escapeHtml(style)}">
 ${sections.join("\n")}
 </body></html>
 `;
