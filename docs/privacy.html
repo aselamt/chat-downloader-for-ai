@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en" data-lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy | Chat Downloader for AI</title>
+  <meta name="description" content="Privacy Policy for Chat Downloader for AI Chrome extension. Local-only processing with zero data collection.">
+  <link rel="icon" type="image/png" href="assets/icon32.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/icon128.png" alt="" width="28" height="28">
+        <span>Chat Downloader for AI</span>
+      </a>
+
+      <div class="header-controls">
+        <a class="btn btn-secondary btn-sm" href="index.html">Back to Home</a>
+        <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false" aria-label="Switch to dark theme">
+          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+          <svg class="icon icon-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+            <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container prose">
+    <h1>Privacy Policy</h1>
+    <p class="meta">Last updated: 2026-12-31</p>
+
+    <p><strong>Chat Downloader for AI</strong> (the "Extension") lets you save your conversations from ChatGPT, Claude, Gemini, DeepSeek, Grok (grok.com and x.com), Qwen, Mistral, Perplexity, Google AI Mode, and Antigravity to your own device.</p>
+
+    <h2>Data we collect</h2>
+    <p>None. As the developer, we do not collect, store, sell, or share any data about you or your usage. There is no analytics, advertising, tracking, or remote server.</p>
+
+    <h2>What the Extension does</h2>
+    <ul>
+      <li>Its UI opens in the browser side panel. Export code runs in the open tab only when you start an action: the Download button, the on-page Download button, the right-click menu, or opening a chat list.</li>
+      <li>It fetches conversations and attachments through your browser using the account you are already signed in to. Requests go directly from your browser to the supported site and never pass through any server of ours.</li>
+      <li>On Gemini, Google AI Mode, and Antigravity, it reads the conversation shown on the page when you start an export. It uses no login token and sends no requests of its own.</li>
+      <li>Optional site capture (Copilot, Google AI Studio, Poe, HuggingChat, OpenRouter, Kimi) uses Chrome's <code>optional_host_permissions</code> and requests access only for the single site you pick when you click Grant and export open chat.</li>
+      <li>Pattern-based masking runs locally before export and disables attachments and gallery. Review output before sharing.</li>
+      <li>Password-protected archives (<code>.csi</code>) are encrypted client-side using Web Crypto (AES-GCM with PBKDF2-derived key, random salt and IV). Your password is never saved or transmitted.</li>
+      <li>All output files (PDF, Word, EPUB, Notion, Markdown, HTML, JSON, JSONL, Prompts, Code, ZIP) are built in browser memory and saved locally.</li>
+    </ul>
+
+    <h2>Stored locally on your device</h2>
+    <ul>
+      <li>Chosen formats and options, saved profiles, backup history metadata (timestamps, host, outcome; no chat content), optional schedule configuration, and the on-page button preference.</li>
+      <li>For incremental backups: conversation IDs and last-updated timestamps only, never conversation content.</li>
+      <li>The browser handle of the folder you chose for Save to a folder.</li>
+      <li>Passwords, transcript bodies, and auth tokens are never persisted.</li>
+    </ul>
+
+    <h2>Third-party components and contact</h2>
+    <p>KaTeX (MIT license) is bundled in the package for rendering math; nothing is loaded from the network. No data is shared with third parties.</p>
+    <p>For questions or issues, open an issue at <a href="https://github.com/aselamt/chat-downloader-for-ai/issues">github.com/aselamt/chat-downloader-for-ai/issues</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p style="margin:0">Chat Downloader for AI (v4.0.0) | MIT License</p>
+      <ul class="footer-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="https://github.com/aselamt/chat-downloader-for-ai">GitHub</a></li>
+        <li><a href="https://github.com/aselamt/chat-downloader-for-ai/issues">Issues</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
