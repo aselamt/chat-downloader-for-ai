@@ -7,7 +7,10 @@
   .step { height: 170px; overflow: hidden }
 </style>
 <!-- Modeled on the Antigravity web app: a virtualized list that also loads older turns when scrolled to the top. -->
-<nav><div data-testid="conversation-row-sidebar" data-selected="true">Refactor the parser</div></nav>
+<nav>
+  <div data-testid="conversation-row-sidebar" data-selected="true" data-conversation-id="11111111-1111-4111-8111-111111111111">Refactor the parser</div>
+  <div data-testid="conversation-row-sidebar" data-conversation-id="22222222-2222-4222-8222-222222222222">Write unit tests</div>
+</nav>
 <div data-testid="conversation-view">
   <div data-testid="autoscroll-viewport"><div id="list"></div></div>
 </div>

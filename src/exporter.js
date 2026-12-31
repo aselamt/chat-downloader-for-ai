@@ -171,7 +171,7 @@
       pdfStyle: options?.pdfStyle === "book" || options?.pdfStyle === "compact" ? options.pdfStyle : "standard",
       scope: !transcript && ["all", "choose"].includes(options?.scope) ? options.scope : "current",
       formats: core.FORMATS.filter(format => options?.formats?.includes(format)),
-      attachments: !transcript && !provider && options?.attachments !== false,
+      attachments: !transcript && (provider ? Boolean(globalThis.__csi.attachments && options?.attachments !== false) : options?.attachments !== false),
       textMode: options?.textMode === "2" ? "2" : "1",
       steps: options?.steps === true,
       obsidian: options?.obsidian === true,

@@ -411,6 +411,184 @@
     return toConversation("gemini", { id, title, messages, url: href.split(/[?#]/)[0] });
   }
 
+  // ---- Chat history (for "All chats" / "Choose chats") ----
+  const ROW = '[data-testid="conversation-row-sidebar"]';
+  const firstLine = element => (element.innerText || element.textContent || "").trim().split("\n")[0].trim();
+
+  function rowId(row) {
+    for (const node of [row, ...row.querySelectorAll("*"), row.closest("a[href]")].filter(Boolean)) {
+      const link = node.getAttribute("href")?.match(/\/c\/([a-f0-9-]{36})/i)?.[1];
+      const id = link || node.getAttribute("data-conversation-id") || node.getAttribute("data-cascade-id");
+      if (id && /^[\w-]{8,80}$/.test(id)) return id;
+    }
+    return "";
+  }
+
+  function scroller(element) {
+    const view = element?.ownerDocument?.defaultView;
+    if (!view) return null;
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (node.scrollHeight > node.clientHeight + 2 && /auto|scroll/.test(view.getComputedStyle(node).overflowY)) return node;
+    }
+    return null;
+  }
+
+  // Reads the Antigravity sidebar from top to bottom; the list may be virtualized or load more at the end.
+  // Returns [{ id, title }]. Rows without an ID in the page are identified by title and position among equal titles.
+  // With "wanted", stops at that chat and returns its row element instead.
+  async function antigravityRows(doc, { pause = 250, wanted = null } = {}) {
+    const rows = () => [...doc.querySelectorAll(ROW)];
+    if (!rows().length) return null;
+    const box = scroller(rows()[0]);
+    const original = box?.scrollTop;
+    if (box) { box.scrollTop = 0; await wait(pause); }
+    let list = [];
+    for (let i = 0, stable = 0; i < 2000; i++) {
+      const found = rows().map(row => ({ id: rowId(row), title: firstLine(row), row }));
+      const before = list.length;
+      list = mergeWindow(list, found, item => item.id || item.title);
+      const seen = new Map();
+      for (const item of list) {
+        const nth = seen.get(item.title) || 0;
+        seen.set(item.title, nth + 1);
+        item.key = item.id || `${hashId(item.title)}-${nth}`;
+      }
+      const match = wanted && list.find(item => item.key === wanted && item.row.isConnected && firstLine(item.row) === item.title);
+      if (match) return match.row;
+      if (!box) break;
+      const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
+      stable = atEnd && list.length === before ? stable + 1 : 0;
+      if (stable >= 3) break;
+      box.scrollTop += Math.max(60, box.clientHeight * 0.7);
+      await wait(pause);
+    }
+    if (box) box.scrollTop = original;
+    return wanted ? null : list.map(item => ({ id: item.key, title: item.title }));
+  }
+
+  // AI Mode threads are read from the history links on the page; each one is opened by its address.
+  function aiModeThreads(doc) {
+    const threads = new Map();
+    for (const a of doc.querySelectorAll('a[href*="mtid="]')) {
+      let url;
+      try { url = new URL(a.href); } catch { continue; }
+      const id = url.searchParams.get("mtid")?.replace(/[^\w-]/g, "").slice(0, 80);
+      const title = (a.getAttribute("aria-label") || firstLine(a)).replace(/\s+/g, " ").trim().slice(0, 120);
+      if (id && title && url.protocol === "https:" && url.hostname === "www.google.com" && url.pathname === "/search" && !threads.has(id)) {
+        threads.set(id, { id, title, url: url.href });
+      }
+    }
+    return [...threads.values()];
+  }
+
+  // Gemini sidebar links (/app/<id>, /u/<n>/app/<id>, /gem/<gem>/<id>).
+  function geminiThreads(doc) {
+    const threads = new Map();
+    for (const a of doc.querySelectorAll('a[href*="/app/"], a[href*="/gem/"]')) {
+      let url;
+      try { url = new URL(a.href); } catch { continue; }
+      if (url.protocol !== "https:" || url.hostname !== "gemini.google.com") continue;
+      const id = geminiId(url.pathname);
+      if (!id || threads.has(id)) continue;
+      const titleEl = a.querySelector(".conversation-title") || a;
+      const title = (a.getAttribute("aria-label") || firstLine(titleEl)).replace(/\s+/g, " ").trim().slice(0, 120) || id;
+      threads.set(id, { id, title, url: url.origin + url.pathname });
+    }
+    return [...threads.values()];
+  }
+
+  // Validates a navigation target so bulk capture can never leave the expected site origin.
+  function isAllowedSiteUrl(kind, href) {
+    let url;
+    try { url = new URL(href); } catch { return false; }
+    if (url.protocol !== "https:") return false;
+    if (kind === "aimode") return url.hostname === "www.google.com" && url.pathname === "/search" && (url.searchParams.has("mtid") || url.searchParams.get("udm") === "50");
+    if (kind === "gemini") return url.hostname === "gemini.google.com" && Boolean(geminiId(url.pathname));
+    return false;
+  }
+
+  // Runs in every frame. null: no history in this frame.
+  async function list() {
+    const host = location.hostname;
+    const items = host === "www.google.com" ? aiModeThreads(document)
+      : host === "gemini.google.com" ? geminiThreads(document)
+        : await antigravityRows(document);
+    return items?.length ? items : null;
+  }
+
+  // Selects a chat in the Antigravity sidebar and waits until the conversation area shows it.
+  async function openChat(doc, id, { pause = 300, maxWaits = 40 } = {}) {
+    const row = await antigravityRows(doc, { wanted: id });
+    if (!row) return false;
+    const shownText = () => [...doc.querySelectorAll('[data-testid="conversation-view"]')]
+      .filter(view => view.getClientRects().length)
+      .map(view => view.querySelector(STEP) ? view.textContent : "").join("");
+    const selected = () => row.getAttribute("data-selected") === "true";
+    const marked = row.hasAttribute("data-selected");
+    const before = shownText();
+    if (selected() && before) return true;
+    row.click();
+    for (let i = 0, last = "", stable = 0; i < maxWaits; i++) {
+      await wait(pause);
+      const text = shownText();
+      // Without a selection mark, only a change of the shown text proves that the chat was switched.
+      const switched = text && (marked ? selected() && (text !== before || i > 5) : text !== before);
+      stable = switched && text === last ? stable + 1 : 0;
+      last = text;
+      if (stable >= 2) return true;
+    }
+    return false;
+  }
+
+  // Extension pages only: the history of a tab, as { frameId, items }.
+  async function listFromTab(tabId, t) {
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["src/sites.js"] });
+    const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => globalThis.__csi.sites.list() });
+    const best = results.filter(entry => entry.result).sort((a, b) => b.result.length - a.result.length)[0];
+    if (!best) throw new Error(globalThis.chrome?.i18n?.getUILanguage?.().startsWith("tr")
+      ? "Bu sayfada sohbet listesi bulunamadı. Kenar çubuğunun açık olduğundan emin ol."
+      : "No chat list found on this page. Make sure the sidebar is open.");
+    return { frameId: best.frameId, items: best.result };
+  }
+
+  function loadPage(tabId, url) {
+    return new Promise((resolve, reject) => {
+      const done = error => { clearTimeout(timer); chrome.tabs.onUpdated.removeListener(listener); error ? reject(error) : resolve(); };
+      const listener = (id, change) => { if (id === tabId && change.status === "complete") done(); };
+      const timer = setTimeout(() => done(new Error("timeout")), 30000);
+      chrome.tabs.onUpdated.addListener(listener);
+      chrome.tabs.update(tabId, { url }).catch(done);
+    });
+  }
+
+  // Extension pages only: opens one history entry in the tab and captures it.
+  async function chatFromTab(tabId, frameId, item, t, kind = null) {
+    if (item.url) {
+      const targetKind = kind || kindOf(item.url);
+      if (!isAllowedSiteUrl(targetKind, item.url)) throw new Error(t("errWrongSite"));
+      await loadPage(tabId, item.url);
+      // The answer is rendered after the page has loaded; read until two reads in a row agree.
+      let previous = "", failure;
+      for (let i = 0; i < 20; i++) {
+        await wait(700);
+        try {
+          const conversation = await fromTab(tabId, t);
+          const text = JSON.stringify(conversation.mapping);
+          if (text === previous) return { ...conversation, conversation_id: item.id, title: item.title || conversation.title };
+          previous = text;
+        } catch (error) { failure = error; }
+      }
+      throw failure || new Error(t("errNoTranscript"));
+    }
+    const target = { tabId, frameIds: [frameId] };
+    const [opened] = await chrome.scripting.executeScript({ target, func: id => globalThis.__csi.sites.openChat(document, id), args: [item.id] });
+    if (!opened?.result) throw new Error(globalThis.chrome?.i18n?.getUILanguage?.().startsWith("tr")
+      ? "Seçilen sohbet sayfada açılamadı."
+      : "Could not open the selected chat on the page.");
+    const conversation = await fromTab(tabId, t);
+    return { ...conversation, conversation_id: item.id, title: item.title || conversation.title };
+  }
+
   // Runs in every frame of the tab. null: this frame has no conversation.
   async function capture(options) {
     try {
@@ -437,7 +615,12 @@
     throw new Error(results.find(result => result.error)?.error || t("errNoTranscript"));
   }
 
-  const api = { kindOf, hashId, mergeWindow, toConversation, toMarkdown, captureAiMode, captureAntigravity, captureGemini, capture, fromTab };
+  const api = {
+    kindOf, hashId, mergeWindow, toConversation, toMarkdown,
+    captureAiMode, captureAntigravity, captureGemini, capture, fromTab,
+    antigravityRows, aiModeThreads, geminiThreads, isAllowedSiteUrl,
+    list, openChat, listFromTab, chatFromTab
+  };
   ns.sites = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

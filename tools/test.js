@@ -14,6 +14,8 @@ const core = require(path.join(root, "src/core.js"));
 const zip = require(path.join(root, "src/zip.js"));
 const sites = require(path.join(root, "src/sites.js"));
 const providers = require(path.join(root, "src/providers.js"));
+const attachments = require(path.join(root, "src/attachments.js"));
+const bulk = require(path.join(root, "src/bulk.js"));
 const { tr, en, all: allLocales, check: checkLocales } = require("./locales.js");
 
 let passed = 0;
@@ -2190,6 +2192,246 @@ print("ok")`, ...paths]).toString().trim();
     assert.ok(expSrc.includes('downloadFormats[0] !== "notion"') && expSrc.includes('downloadFormats[0] !== "code"') && expSrc.includes('downloadFormats[0] !== "prompts"'), "multi-file extra formats always zipped");
     const spSrc = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
     assert.ok(spSrc.includes("options.password.length < 12 || options.saveMode !== \"zip\" || options.formats.includes(\"pdf\")"), "sidepanel guards invalid encryption options");
+  });
+
+  console.log("P5 platforms, bulk DOM capture & provider attachments");
+  const makeLink = (href, attrs = {}, text = "", childTitle = "") => ({
+    href,
+    innerText: text,
+    textContent: text,
+    getAttribute: k => (k === "href" ? href : attrs[k] ?? null),
+    querySelector: sel => (sel === ".conversation-title" && childTitle ? { innerText: childTitle, textContent: childTitle } : null)
+  });
+
+  await test("P5.1: Gemini bulk sidebar extraction, dedupe & origin guard", () => {
+    assert.strictEqual(bulk.SITE_BULK.gemini.supported, true);
+    const fakeDoc = {
+      querySelectorAll: () => [
+        makeLink("https://gemini.google.com/app/1234567890abcdef", {}, "", "Sorting a list"),
+        makeLink("https://gemini.google.com/app/1234567890abcdef", {}, "", "Duplicate"),
+        makeLink("https://gemini.google.com/u/1/app/fedcba0987654321", { "aria-label": "Binary search notes" }, "Binary search"),
+        makeLink("https://gemini.google.com/gem/coding/abcd1234efgh5678", {}, "Gem helper"),
+        makeLink("https://evil.example/app/1234567890abcdef", {}, "Phish")
+      ]
+    };
+    const list = sites.geminiThreads(fakeDoc);
+    assert.strictEqual(list.length, 3);
+    assert.deepStrictEqual(list.map(i => i.id), ["1234567890abcdef", "fedcba0987654321", "abcd1234efgh5678"]);
+    assert.strictEqual(list[0].title, "Sorting a list");
+    assert.strictEqual(list[1].title, "Binary search notes");
+    assert.strictEqual(sites.isAllowedSiteUrl("gemini", "https://gemini.google.com/app/1234567890abcdef"), true);
+    assert.strictEqual(sites.isAllowedSiteUrl("gemini", "https://evil.example/app/1234567890abcdef"), false);
+    assert.strictEqual(sites.isAllowedSiteUrl("gemini", "http://gemini.google.com/app/1234567890abcdef"), false);
+  });
+
+  await test("P5.2: Google AI Mode bulk thread extraction, dedupe & origin guard", () => {
+    assert.strictEqual(bulk.SITE_BULK.aimode.supported, true);
+    const fakeDoc = {
+      querySelectorAll: () => [
+        makeLink("https://www.google.com/search?udm=50&mtid=thread_alpha", { "aria-label": "Reverse a list" }, "Reverse"),
+        makeLink("https://www.google.com/search?udm=50&mtid=thread_alpha", { "aria-label": "Dup" }, "Dup"),
+        makeLink("https://www.google.com/search?udm=50&mtid=thread_beta", {}, "Sort a dict"),
+        makeLink("https://evil.example/search?udm=50&mtid=bad_thread", {}, "Bad")
+      ]
+    };
+    const list = sites.aiModeThreads(fakeDoc);
+    assert.strictEqual(list.length, 2);
+    assert.deepStrictEqual(list.map(i => i.id), ["thread_alpha", "thread_beta"]);
+    assert.strictEqual(list[0].title, "Reverse a list");
+    assert.strictEqual(sites.isAllowedSiteUrl("aimode", "https://www.google.com/search?udm=50&mtid=thread_alpha"), true);
+    assert.strictEqual(sites.isAllowedSiteUrl("aimode", "https://www.google.com/url?q=https://evil.example"), false);
+    assert.strictEqual(sites.isAllowedSiteUrl("aimode", "https://evil.example/search?mtid=123"), false);
+  });
+
+  await test("P5.3: Antigravity bulk sidebar row scanning with duplicate titles", async () => {
+    assert.strictEqual(bulk.SITE_BULK.antigravity.supported, true);
+    const mkRow = (id, title) => ({
+      innerText: `${title}\nToday`,
+      textContent: `${title}\nToday`,
+      isConnected: true,
+      parentElement: null,
+      ownerDocument: { defaultView: { getComputedStyle: () => ({ overflowY: "visible" }) } },
+      getAttribute: k => (k === "data-conversation-id" ? id : null),
+      querySelectorAll: () => [],
+      closest: () => null
+    });
+    const rows = [
+      mkRow("11111111-1111-4111-8111-111111111111", "Refactor the parser"),
+      mkRow("", "Quick question"),
+      mkRow("", "Quick question")
+    ];
+    const fakeDoc = { querySelectorAll: () => rows };
+    const listed = await sites.antigravityRows(fakeDoc, { pause: 0 });
+    assert.strictEqual(listed.length, 3);
+    assert.strictEqual(listed[0].id, "11111111-1111-4111-8111-111111111111");
+    assert.strictEqual(listed[1].title, "Quick question");
+    assert.strictEqual(listed[2].title, "Quick question");
+    assert.notStrictEqual(listed[1].id, listed[2].id, "duplicate titles get distinct positional keys");
+    assert.match(listed[1].id, /-0$/);
+    assert.match(listed[2].id, /-1$/);
+    const wanted = await sites.antigravityRows(fakeDoc, { pause: 0, wanted: "11111111-1111-4111-8111-111111111111" });
+    assert.strictEqual(wanted, rows[0]);
+  });
+
+  await test("P5.4: Claude files_v2/files attachment scan & honest unavailable/download outcomes", async () => {
+    const raw = {
+      chat_messages: [{
+        uuid: "m1",
+        files_v2: [
+          { file_uuid: "f-doc", file_name: "report.pdf", document_asset: { url: "https://claude.ai/api/orgs/o1/files/f-doc/content" } },
+          { file_uuid: "f-up", file_name: "upload-only.pdf", file_kind: "document" }
+        ],
+        files: [
+          { file_uuid: "f-img", file_name: "chart.png", thumbnail_url: "https://cdn.example/chart.png" }
+        ],
+        attachments: [{ file_name: "notes.txt", extracted_content: "hello" }]
+      }]
+    };
+    const found = attachments.scanProviderAttachments({ raw, source: { url: "https://claude.ai/chat/123" } }, "claude");
+    assert.strictEqual(found.length, 4);
+    assert.strictEqual(found[0].kind, "same_origin_url");
+    assert.strictEqual(found[0].downloadable, true);
+    assert.strictEqual(found[1].kind, "metadata_only");
+    assert.strictEqual(found[1].downloadable, false);
+    assert.strictEqual(found[2].kind, "external_https");
+    assert.strictEqual(found[2].isImage, true);
+    assert.strictEqual(found[3].kind, "inline_text");
+
+    const unavailable = await attachments.downloadProviderAttachment(found[1], { client: core.createClient({ origin: "https://claude.ai" }), t });
+    assert.strictEqual(unavailable.status, "unavailable");
+
+    const seen = [];
+    const client = core.createClient({
+      origin: "https://claude.ai",
+      fetchImpl: async (url, init) => {
+        seen.push({ url: String(url), credentials: init.credentials });
+        return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "content-type": "image/png" } });
+      }
+    });
+    const downloaded = await attachments.downloadProviderAttachment(found[2], { client, t });
+    assert.strictEqual(downloaded.status, "downloaded");
+    assert.strictEqual(seen[0].credentials, "omit", "cross-origin asset never receives cookies");
+  });
+
+  await test("P5.5: Grok generatedImageUrls & fileAttachmentsMetadata handle 403 honestly without leaking creds", async () => {
+    const raw = {
+      responses: [{
+        responseId: "r1",
+        generatedImageUrls: ["/users/u1/img1.png"],
+        fileAttachmentsMetadata: [{ fileUri: "file_meta_1", fileName: "spec.pdf", fileMimeType: "application/pdf" }]
+      }]
+    };
+    const found = attachments.scanProviderAttachments({ raw, source: { url: "https://grok.com/c/abc" } }, "grok");
+    assert.strictEqual(found.length, 2);
+    assert.strictEqual(found[0].url, "https://assets.grok.com/users/u1/img1.png");
+    assert.strictEqual(found[0].isImage, true);
+    assert.strictEqual(found[1].downloadable, false);
+
+    const client = core.createClient({
+      origin: "https://grok.com",
+      fetchImpl: async () => new Response("Forbidden", { status: 403 }),
+      sleep: async () => {}
+    });
+    const blocked = await attachments.downloadProviderAttachment(found[0], { client, t });
+    assert.strictEqual(blocked.status, "failed");
+    assert.match(blocked.error, /403.*session required/i);
+
+    const xFound = attachments.scanProviderAttachments({
+      raw: { items: [{ chat_item_id: "x1", file_attachments: [{ file_name: "clip.txt" }] }] },
+      source: { url: "https://x.com/i/grok?conversation=1" }
+    }, "xgrok");
+    assert.strictEqual(xFound.length, 1);
+    assert.strictEqual(xFound[0].status, undefined);
+    assert.strictEqual(xFound[0].downloadable, false);
+  });
+
+  await test("P5.6: DeepSeek, Qwen, Mistral & Perplexity attachment discovery + core export integration", async () => {
+    const cases = [
+      ["deepseek", { chat_messages: [{ message_id: 1, files: [{ file_name: "a.csv" }] }] }],
+      ["qwen", { chat: { history: { messages: { q1: { files: [{ name: "b.pdf" }] } } } } }],
+      ["mistral", { messages: { items: [{ id: "m1", files: [{ fileName: "c.md" }] }] } }],
+      ["perplexity", { entries: [{ uuid: "p1", attachments: [{ name: "d.png", url: "https://cdn.example/d.png" }] }] }]
+    ];
+    for (const [key, raw] of cases) {
+      const items = attachments.scanProviderAttachments({ raw, source: { url: "https://example.com/" } }, key);
+      assert.strictEqual(items.length, 1, key);
+      assert.strictEqual(items[0].provider, key);
+    }
+    // End-to-end core.exportConversation integration on Claude mock
+    const fakeConv = providers.toConversation(providers.byKey.claude, {
+      id: "c1", title: "Test", url: "https://claude.ai/chat/c1",
+      turns: [{ id: "u1", role: "user", text: "hi" }],
+      raw: { chat_messages: [{ uuid: "u1", files_v2: [{ file_uuid: "f1", file_name: "only-meta.pdf" }] }] }
+    });
+    const out = await core.exportConversation({
+      id: "c1",
+      ctx: { client: core.createClient({ origin: "https://claude.ai" }), t, provider: providers.byKey.claude, lang: "en", status() {} },
+      opts: { formats: ["md"], attachments: true, textMode: "1", steps: false },
+      conversation: fakeConv
+    });
+    assert.strictEqual(out.report.attachments.length, 1);
+    assert.strictEqual(out.report.attachments[0].status, "unavailable");
+    assert.strictEqual(out.needsReport, true, "unavailable attachment triggers download-report.json");
+  });
+
+  await test("P5.7-P5.12: Candidate platforms documented honestly with zero extra host permissions & offline parsers", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+    for (const key of ["copilot", "aistudio", "poe", "huggingchat", "openrouter", "kimi"]) {
+      const c = bulk.CANDIDATES[key];
+      assert.ok(c, key);
+      assert.strictEqual(c.liveSupport, false, `${key} does not fake live support`);
+      assert.ok(c.sources.length >= 2 && c.sources.every(u => u.startsWith("https://")), `${key} cites sources`);
+      assert.strictEqual(bulk.hasHostPermission(c.origins, manifest.host_permissions), false, `${key} has no extra manifest permission`);
+    }
+    assert.strictEqual(bulk.matchCandidateUrl("https://copilot.microsoft.com/chats/1")?.key, "copilot");
+    assert.strictEqual(bulk.matchCandidateUrl("https://aistudio.google.com/prompts/1")?.key, "aistudio");
+    assert.strictEqual(bulk.matchCandidateUrl("https://poe.com/chat/1")?.key, "poe");
+    assert.strictEqual(bulk.matchCandidateUrl("https://huggingface.co/chat/conversation/1")?.key, "huggingchat");
+    assert.strictEqual(bulk.matchCandidateUrl("https://huggingface.co/models")?.key, undefined);
+    assert.strictEqual(bulk.matchCandidateUrl("https://openrouter.ai/chat")?.key, "openrouter");
+    assert.strictEqual(bulk.matchCandidateUrl("https://kimi.moonshot.cn/chat/1")?.key, "kimi");
+
+    // P5.8 offline AI Studio Drive JSON converter
+    const aiConv = bulk.parseAiStudioJson({
+      title: "Prompt A",
+      runSettings: { model: "gemini-2.5-pro" },
+      chunkedPrompt: {
+        chunks: [
+          { role: "user", text: "Hello AI Studio" },
+          { role: "model", isThought: true, text: "hidden thinking" },
+          { role: "model", text: "Hi there!" }
+        ]
+      }
+    });
+    assert.strictEqual(Object.keys(aiConv.mapping).length, 2);
+    assert.strictEqual(aiConv.source.tag, "aistudio");
+
+    // P5.11 offline OpenRouter JSON converter
+    const orConv = bulk.parseOpenRouterExport({
+      id: "or-1",
+      title: "OR Chat",
+      messages: [
+        { role: "user", content: "Ping" },
+        { role: "assistant", content: "Pong", model: "openai/gpt-5" }
+      ]
+    });
+    assert.strictEqual(Object.keys(orConv.mapping).length, 2);
+    assert.strictEqual(orConv.source.tag, "openrouter");
+    assert.throws(() => bulk.parseAiStudioJson({}), /Invalid AI Studio JSON/);
+    assert.throws(() => bulk.parseOpenRouterExport({}), /Invalid OpenRouter JSON/);
+  });
+
+  await test("P5.13: Minimal permissions, unsupported options disabled & module wiring", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+    assert.deepStrictEqual([...manifest.permissions].sort(), ["alarms", "contextMenus", "scripting", "sidePanel", "storage"]);
+    assert.strictEqual(manifest.host_permissions.length, 12, "no speculative host permissions added");
+    const html = fs.readFileSync(path.join(root, "sidepanel.html"), "utf8");
+    assert.ok(html.includes('src="src/attachments.js"') && html.includes('src="src/bulk.js"'));
+    const sp = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    assert.ok(sp.includes('"src/attachments.js"') && sp.includes("listFromTab") && sp.includes("chatFromTab"));
+    assert.ok(sp.includes("noGallery = site || Boolean(provider)"));
+    const bg = fs.readFileSync(path.join(root, "src/background.js"), "utf8");
+    assert.ok(bg.includes('"src/attachments.js"'));
   });
 
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);

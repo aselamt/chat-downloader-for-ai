@@ -5,7 +5,7 @@ const $ = selector => document.querySelector(selector);
 const form = $("#export-form");
 const button = $("#download");
 const status = $("#status");
-const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/formats.js", "src/core.js", "src/exporter.js"];
+const FILES = ["vendor/katex.min.js", "src/zip.js", "src/markdown.js", "src/render.js", "src/docx.js", "src/providers.js", "src/attachments.js", "src/formats.js", "src/core.js", "src/exporter.js"];
 const SETTING_FIELDS = ["scope", "formats", "attachments", "textMode", "steps", "obsidian", "gallery", "saveMode", "incremental", "messagesOnly", "toc", "fileName", "partMB", "tags", "pdfStyle", "mask", "encrypted"];
 
 let tab = null;                 // active tab (url/title are only visible on sites the extension may access)
@@ -13,6 +13,8 @@ let windowId = null;
 let conversations = null;       // [{ id, title, update_time, archived, project, gpt }]
 let listState = "idle";         // idle | loading | error | ready
 let listError = "";
+let siteList = null;            // { tabId, frameId, kind } for DOM-captured sites (aimode, antigravity, gemini)
+let reading = null;             // AbortController while reading site chats one by one
 const selected = new Set();
 let messages = null;            // messages of the open chat: { chatId, items: [{ id, role, preview, images }] }
 let messageState = "idle";
@@ -45,8 +47,7 @@ function setStatus(message, isError = false) {
 function currentOptions() {
   const data = new FormData(form);
   return {
-    // The sites read from the page have only the open chat; the radio buttons keep the choice made on ChatGPT.
-    scope: isSite(pageKind(tab)) ? "current" : data.get("scope"),
+    scope: data.get("scope"),
     tags: String(data.get("tags") || "").trim(), pdfStyle: data.get("pdfStyle"),
     mask: data.has("mask"), encrypted: data.has("encrypted"),
     partMB: Number(data.get("partMB")) || 128,
@@ -66,7 +67,7 @@ function currentOptions() {
 
 function saveSettings() {
   const options = currentOptions();
-  const settings = { ...Object.fromEntries(SETTING_FIELDS.map(key => [key, options[key]])), scope: form.elements.scope.value };
+  const settings = Object.fromEntries(SETTING_FIELDS.map(key => [key, options[key]]));
   chrome.storage.local.set({ settings }).catch(() => {});
 }
 
@@ -193,10 +194,10 @@ chrome.runtime.onConnect.addListener(port => {
 
 // ---- Sekme bilgisi ----
 const isSite = kind => kind === "aimode" || kind === "antigravity" || kind === "gemini"; // pages read by sites.js
-const hasList = kind => kind === "chat" || kind === "share" || kind === "site"; // ChatGPT and the sites of providers.js
+const hasList = kind => kind === "chat" || kind === "share" || kind === "site" || isSite(kind); // ChatGPT, providers.js, and sites.js DOM histories
 const providerOf = target => globalThis.__csi.providers.forUrl(target?.url);
-// Whose chat list the tab shows: "chatgpt", a provider key, or null.
-const listSourceOf = target => hasList(pageKind(target)) ? providerOf(target)?.key || "chatgpt" : null;
+// Whose chat list the tab shows: "chatgpt", a provider key, a site kind, or null.
+const listSourceOf = target => { const kind = pageKind(target); return isSite(kind) ? kind : hasList(kind) ? providerOf(target)?.key || "chatgpt" : null; };
 let listSource = null;
 
 function pageKind(target) {
@@ -394,7 +395,7 @@ function renderList() {
     if (item.project) tag(item.project);
     else if (item.gpt) tag("GPT");
     if (item.archived) tag(t("filterArchivedShort"));
-    tag(item.update_time.slice(0, 10), "d");
+    if (item.update_time) tag(item.update_time.slice(0, 10), "d");
     list.append(row);
   }
   if (!shown.length) listMessage(list, t("pickEmpty"));
@@ -410,12 +411,21 @@ async function loadList(force = false) {
   renderList();
   const source = listSource;
   try {
-    const target = { tabId: tab.id };
-    await chrome.scripting.executeScript({ target, files: FILES });
-    const [{ result }] = await chrome.scripting.executeScript({ target, func: () => globalThis.chatGPTListConversations() });
-    if (!result?.ok) throw new Error(result?.error || t("errListFailed"));
-    if (source !== listSource) return; // the tab moved to another site meanwhile
-    conversations = result.items;
+    const tabId = tab.id;
+    const kind = pageKind(tab);
+    if (isSite(kind)) {
+      const { frameId, items } = await globalThis.__csi.sites.listFromTab(tabId, t);
+      if (source !== listSource) return;
+      siteList = { tabId, frameId, kind };
+      conversations = items.map(item => ({ ...item, update_time: "", archived: false, gpt: false }));
+    } else {
+      const target = { tabId };
+      await chrome.scripting.executeScript({ target, files: FILES });
+      const [{ result }] = await chrome.scripting.executeScript({ target, func: () => globalThis.chatGPTListConversations() });
+      if (!result?.ok) throw new Error(result?.error || t("errListFailed"));
+      if (source !== listSource) return; // the tab moved to another site meanwhile
+      conversations = result.items;
+    }
     const known = new Set(conversations.map(item => item.id));
     for (const id of selected) if (!known.has(id)) selected.delete(id);
     const current = chatIdOf(tab);
@@ -478,6 +488,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
 });
 
 $("#cancel").addEventListener("click", () => {
+  if (reading) reading.abort();
   if (tab) chrome.tabs.sendMessage(tab.id, { type: "csi-cancel" }).catch(() => {});
 });
 
@@ -500,14 +511,19 @@ function refresh() {
   const kind = pageKind(tab);
   const site = isSite(kind);
   const provider = providerOf(tab);
-  const noFiles = site || Boolean(provider); // only ChatGPT's attachments can be downloaded
-  const gallery = options.gallery && !noFiles;
+  const noFiles = site; // DOM-captured sites have no downloadable attachments; providers use safe URL-only downloads
+  const noGallery = site || Boolean(provider); // verified gallery only for ChatGPT
+  const gallery = options.gallery && !noGallery;
   form.elements.attachments.disabled = all || noFiles;
-  $("#site-note").hidden = !noFiles;
-  $("#site-note").textContent = provider && !site ? t("providerNote", [provider.name]) : t("siteNote");
-  for (const value of ["archived", "gpt"]) $(`#pick-filter option[value="${value}"]`).hidden = Boolean(provider);
-  $("#scope-row").hidden = site;
-  $("#gallery-row").hidden = noFiles;
+  $("#site-note").hidden = !site && !provider;
+  $("#site-note").textContent = provider && !site
+    ? `${t("providerNote", [provider.name])} ${uiLang.startsWith("tr")
+      ? "Doğrudan HTTPS bağlantısı bulunan ekler denenir; oturum kısıtlı veya yalnızca ad içeren ekler raporda belirtilir."
+      : "Direct HTTPS attachments are attempted without cross-origin credentials; session-gated or metadata-only items are reported."}`
+    : t("siteNote");
+  for (const value of ["archived", "gpt"]) $(`#pick-filter option[value="${value}"]`).hidden = Boolean(provider) || site;
+  $("#scope-row").hidden = false;
+  $("#gallery-row").hidden = noGallery;
   $("#steps-row").hidden = site;
   $("#attachment-fieldset").hidden = all || noFiles;
   $("#text-mode").hidden = all || noFiles || !attachments || !formats.some(format => ["md", "html", "docx", "pdf"].includes(format));
@@ -576,6 +592,46 @@ form.addEventListener("submit", async event => {
     if (options.profile) await chrome.storage.local.set({ ["job:" + listSourceOf(tab)]: {
       settings: { ...currentOptions(), incremental: true }, ids: options.selection?.map(item => item.id), profile: options.profile
     } });
+    if (site && options.scope !== "current") {
+      const controller = reading = new AbortController();
+      const target = { tabId: tab.id };
+      const { frameId, items: found } = siteList?.tabId === tab.id && siteList?.kind === kind && conversations
+        ? { frameId: siteList.frameId, items: conversations }
+        : await globalThis.__csi.sites.listFromTab(tab.id, t);
+      const todo = options.scope === "choose" ? found.filter(item => selected.has(item.id)) : found;
+      if (!todo.length) throw new Error(t("errNoSelection"));
+      let doneCount = 0, failCount = 0;
+      const report = (state, message, fraction) => {
+        progressByTab.set(target.tabId, { state, message, fraction });
+        if (tab?.id === target.tabId) renderProgress();
+      };
+      try {
+        for (let i = 0; i < todo.length; i++) {
+          controller.signal.throwIfAborted();
+          const item = todo[i];
+          report("running", `${i + 1}/${todo.length}: ${item.title || t("renderUntitled")}`, i / todo.length);
+          try {
+            const transcript = await globalThis.__csi.sites.chatFromTab(tab.id, frameId, item, t, kind);
+            await chrome.scripting.executeScript({ target, files: FILES });
+            const [{ result }] = await chrome.scripting.executeScript({
+              target,
+              func: opts => globalThis.chatGPTExporter(opts),
+              args: [{ ...options, scope: "current", transcript }]
+            });
+            if (!result?.started) throw new Error(result?.error || t("errCouldNotStart"));
+            doneCount++;
+          } catch (error) {
+            if (controller.signal.aborted) throw error;
+            failCount++;
+          }
+        }
+        report("done", t("statusDoneBulk", [String(doneCount), String(failCount)]), 1);
+      } finally {
+        reading = null;
+      }
+      setStatus("");
+      return;
+    }
     if (site) {
       setStatus(t("statusReading"));
       options.transcript = await globalThis.__csi.sites.fromTab(tab.id, t);
@@ -611,6 +667,7 @@ async function setTab(next) {
   const source = listSourceOf(tab);
   if (source && listSource && source !== listSource) { // another site: its own chats
     listSource = null;
+    siteList = null;
     conversations = null;
     listState = "idle";
     selected.clear();

@@ -168,10 +168,15 @@
     if (!conversation.mapping || typeof conversation.mapping !== "object") throw new Error(t("errFormatChanged"));
     const onlyIds = Array.isArray(opts.messageIds) && opts.messageIds.length ? new Set(opts.messageIds) : null;
     // A transcript captured from a page (sites.js) has no downloadable attachments; its text is never scanned for IDs.
-    const scanned = opts.mask || conversation.source ? { files: new Map(), unresolved: new Set() } : scanAttachments(conversation);
+    const isProviderChat = Boolean(ctx.provider && ns.attachments);
+    const scanned = opts.mask || (conversation.source && !isProviderChat) ? { files: new Map(), unresolved: new Set() }
+      : isProviderChat ? { files: new Map(), unresolved: new Set() } : scanAttachments(conversation);
     const unresolved = scanned.unresolved;
     let list = [...scanned.files.values()];
-    if (onlyIds) list = list.filter(file => file.message_ids.some(messageId => onlyIds.has(messageId)));
+    if (isProviderChat && !opts.mask) {
+      for (const item of ns.attachments.scanProviderAttachments(conversation, ctx.provider.key)) list.push(item);
+    }
+    if (onlyIds) list = list.filter(file => !file.message_ids?.length || file.message_ids.some(messageId => onlyIds.has(messageId)));
     const date = conversation.update_time ? new Date(conversation.update_time * 1000) : new Date();
     const entries = [];
     const put = (name, value) => entries.push({ name: prefix + name, data: typeof value === "string" ? encoder.encode(value) : value, date });
@@ -186,23 +191,38 @@
     const inlineText = new Map();
     const binary = new Map(); // archive path → data (images for Word/PDF/gallery)
     // With the gallery on but attachments off, only images are downloaded.
-    const wanted = file => opts.attachments || (opts.gallery && file.isImage);
+    const wanted = file => (opts.attachments || (opts.gallery && file.isImage)) && (!isProviderChat || file.downloadable);
     const download = list.filter(wanted);
-    const results = new Map(list.map(file => [file, { ...file, status: "skipped" }]));
+    const results = new Map(list.map(file => [file, isProviderChat && !file.downloadable
+      ? { ...file, status: "unavailable", reason: file.reason || "no_download_url" }
+      : { ...file, status: "skipped" }]));
     let finished = 0;
     await pool(download, 3, async file => {
       const index = list.indexOf(file);
       ctx.status(t("statusAttachment", [String(finished + 1), String(download.length), file.name]), download.length ? finished / download.length : 0);
       try {
-        const { name, data } = await downloadAttachment(file, id, ctx);
-        const archivePath = `attachments/${String(index + 1).padStart(3, "0")}-${clean(name)}`;
-        entries.push({ name: prefix + archivePath, data, date });
-        const result = { ...file, isImage: file.isImage || IMAGE_NAME.test(name), status: "downloaded", archive_path: archivePath, bytes: data.length };
-        if (result.isImage) binary.set(archivePath, data);
-        if (opts.textMode === "2" && /\.(txt|md)$/i.test(name)) {
-          try { inlineText.set(archivePath, decodeText(data)); } catch { result.text_decoding_error = true; }
+        if (isProviderChat) {
+          const outcome = await ns.attachments.downloadProviderAttachment(file, ctx);
+          if (outcome.status === "downloaded") {
+            const archivePath = `attachments/${String(index + 1).padStart(3, "0")}-${clean(outcome.name)}`;
+            entries.push({ name: prefix + archivePath, data: outcome.data, date });
+            const result = { ...file, isImage: file.isImage || IMAGE_NAME.test(outcome.name), status: "downloaded", archive_path: archivePath, bytes: outcome.data.length };
+            if (result.isImage) binary.set(archivePath, outcome.data);
+            results.set(file, result);
+          } else {
+            results.set(file, { ...file, ...outcome });
+          }
+        } else {
+          const { name, data } = await downloadAttachment(file, id, ctx);
+          const archivePath = `attachments/${String(index + 1).padStart(3, "0")}-${clean(name)}`;
+          entries.push({ name: prefix + archivePath, data, date });
+          const result = { ...file, isImage: file.isImage || IMAGE_NAME.test(name), status: "downloaded", archive_path: archivePath, bytes: data.length };
+          if (result.isImage) binary.set(archivePath, data);
+          if (opts.textMode === "2" && /\.(txt|md)$/i.test(name)) {
+            try { inlineText.set(archivePath, decodeText(data)); } catch { result.text_decoding_error = true; }
+          }
+          results.set(file, result);
         }
-        results.set(file, result);
       } catch (error) {
         if (signal?.aborted) throw error;
         results.set(file, { ...file, status: "failed", error: error.message });
