@@ -12,7 +12,8 @@ If port `8765` is already in use, pick another port (do not stop unrelated local
 
 ```bash
 TMP_E2E="$(mktemp -d)"
-CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME_BIN="/Users/aselamt/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+"$CHROME_BIN" --version
 openssl req -x509 -newkey rsa:2048 -nodes \
   -keyout "$TMP_E2E/key.pem" -out "$TMP_E2E/cert.pem" \
   -days 2 -subj "/CN=chatgpt.com" -addext "subjectAltName=DNS:chatgpt.com"
