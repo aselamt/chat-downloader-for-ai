@@ -178,7 +178,9 @@
     const report = {
       conversation_id: id, exported_at: new Date().toISOString(),
       options: { formats: opts.formats, attachments: opts.attachments, markdown_text_attachments: opts.textMode === "2" ? "full_contents" : "links_only",
-        include_steps: opts.steps, selected_messages: onlyIds ? onlyIds.size : undefined },
+        include_steps: opts.steps, selected_messages: onlyIds ? onlyIds.size : undefined,
+        ...(opts.mask ? { mask: true } : {}) },
+      ...(opts.mask ? { mask_scope: "Best-effort pattern masking for emails, common API keys/tokens, and phone numbers; attachments and gallery are excluded. Review before sharing." } : {}),
       attachments: [], unresolved_asset_pointers: [...unresolved]
     };
     const inlineText = new Map();
@@ -219,7 +221,8 @@
     // In bulk mode every page uses the shared sidebar (assets/chats.js); a single chat lists only itself.
     const depth = prefix.split("/").filter(Boolean).length;
     const layout = opts.sidebar === "multi" ? { mode: "multi", root: "../".repeat(depth), current: `${prefix}conversation.html` } : { mode: "single" };
-    const renderCtx = { t, exportedAt, lang: ctx.lang, layout, tags: opts.tags, obsidian: opts.obsidian, toc: opts.toc };
+    const safeTags = opts.mask ? ns.formats.mask(opts.tags || "") : opts.tags;
+    const renderCtx = { t, exportedAt, lang: ctx.lang, layout, tags: safeTags, obsidian: opts.obsidian, toc: opts.toc };
     const outputs = {
       json: () => JSON.stringify(opts.mask || onlyIds ? doc : conversation, null, 2),
       md: () => render.toMarkdown(doc, renderCtx),

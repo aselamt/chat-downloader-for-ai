@@ -181,8 +181,19 @@
       saveMode: options?.saveMode === "folder" ? "folder" : "zip",
       messageIds: Array.isArray(options?.messageIds) ? options.messageIds.filter(id => typeof id === "string" && MESSAGE_ID.test(id)) : null
     };
-    if (opts.mask) { opts.gallery = opts.attachments = false; opts.tags = globalThis.__csi.formats.mask(opts.tags); }
-    if (options.encrypted && (!options.password || opts.saveMode !== "zip" || opts.formats.includes("pdf"))) return { started: false, error: t("errNoFormat") };
+    if (opts.mask) {
+      opts.gallery = opts.attachments = false;
+      opts.tags = globalThis.__csi.formats.mask(opts.tags);
+      opts.fileName = globalThis.__csi.formats.mask(opts.fileName);
+    }
+    if (options.encrypted) {
+      const pw = typeof options.password === "string" ? options.password : "";
+      if (pw.length < 12 || opts.saveMode !== "zip" || opts.formats.includes("pdf")) {
+        return { started: false, error: chrome.i18n.getUILanguage().startsWith("tr")
+          ? "Şifreleme için en az 12 karakterli parola, ZIP modu ve PDF içermeyen biçimler gerekir."
+          : "Encryption requires a 12+ character password, ZIP mode and no PDF format." };
+      }
+    }
     const selection = (Array.isArray(options?.selection) ? options.selection : [])
       .filter(item => typeof item?.id === "string" && (provider ? CHAT_ID : MESSAGE_ID).test(item.id))
       .map(item => ({ id: item.id, title: String(item.title || ""), update_time: String(item.update_time || "") }));
@@ -550,7 +561,15 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
           entries.push({ name: "assets/chats.js", data: encoder.encode(render.chatsData(index.map(render.archiveRow))) });
         }
         if (hasGallery) entries.push({ name: "gallery.html", data: encoder.encode(render.toGalleryHtml(gallery, { t, lang: ctx.lang, multi: downloadFormats.includes("html"), files })) });
-        entries.push({ name: "download-report.json", data: encoder.encode(JSON.stringify({ exported_at: new Date().toISOString(), options: bulkOpts, total: conversations.length + skipped, exported: index.length, unchanged_skipped: skipped, failures }, null, 2)) });
+        entries.push({ name: "download-report.json", data: encoder.encode(JSON.stringify({
+          exported_at: new Date().toISOString(),
+          options: bulkOpts,
+          ...(opts.mask ? { mask_scope: "Best-effort pattern masking for emails, common API keys/tokens, and phone numbers; attachments and gallery are excluded. Review before sharing." } : {}),
+          total: conversations.length + skipped,
+          exported: index.length,
+          unchanged_skipped: skipped,
+          failures
+        }, null, 2)) });
         entries.push({ name: "README.txt", data: encoder.encode(readme) });
         update(t("statusZipping"), 0);
         const suffix = final && !part ? "" : `-part-${String(++part).padStart(3, "0")}`;

@@ -41,7 +41,7 @@
       const size = item.data.length;
       const crc = crc32(item.data);
       let method = 0, body = item.data;
-      if (size > 256 && !ALREADY_COMPRESSED.test(item.name)) {
+      if (size > 256 && !item.store && !ALREADY_COMPRESSED.test(item.name)) {
         const packed = await deflate(item.data);
         if (packed.length < size) { method = 8; body = packed; }
       }

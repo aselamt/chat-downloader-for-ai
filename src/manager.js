@@ -19,7 +19,9 @@
   on("#unlock", async () => {
     const file = $("#locked").files[0];
     if (!file) return $("#locked").click();
-    const zip = await globalThis.__csi.formats.crypt(new Uint8Array(await file.arrayBuffer()), $("#password").value, true);
+    const password = $("#password").value;
+    if (!password) throw new Error(label("Enter the archive password first.|Önce arşiv parolasını gir."));
+    const zip = await globalThis.__csi.formats.crypt(new Uint8Array(await file.arrayBuffer()), password, true);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(zip);
     a.download = "archive.zip";

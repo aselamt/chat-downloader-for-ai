@@ -165,6 +165,7 @@
             <input name="partMB" type="number" min="1" max="512" value="128"></label>
           <label class="field"><span data-tool="Tags (comma separated)|Etiketler (virgülle ayır)"></span><input name="tags" maxlength="180"></label>
           <label class="toggle"><input name="mask" type="checkbox"><span data-tool="Mask common secrets, emails and phones (no attachments)|Yaygın anahtarları, e-postaları ve telefonları maskele (eksiz)"></span></label>
+          <small id="mask-scope-note" class="note" data-tool="Pattern-based only: masks common emails, API keys/tokens and phone numbers. Does not detect names, addresses or arbitrary secrets. Attachments and gallery are disabled when masking is enabled. Review output before sharing.|Yalnız kalıp tabanlıdır: yaygın e-posta, API anahtarı/belirteç ve telefon numaralarını maskeler. Ad, adres veya özel sırları tespit etmez. Maskeleme açıkken ekler ve galeri devre dışı bırakılır. Paylaşmadan önce çıktıyı gözden geçir."></small>
           <label class="toggle"><input name="encrypted" type="checkbox"><span data-tool="Password-protect ZIP (.csi)|ZIP’i parolayla koru (.csi)"></span></label>
           <label class="field"><span data-tool="Password (12+ characters, not saved)|Parola (en az 12 karakter, kaydedilmez)"></span><input id="password" type="password" autocomplete="new-password"></label>
           <label class="field"><span data-tool="Open encrypted archive|Şifreli arşivi aç"></span><input type="file" accept=".csi" id="locked"></label>

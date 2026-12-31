@@ -302,13 +302,33 @@
     const prose = text => dollarMath(text).replace(FN_TOKEN, "[^$1]");
     const out = [];
     if (obsidian) {
+      const seenYaml = new Set();
+      const yamlTags = [doc.tag, ...String(tags || "").split(",")]
+        .map(tag => String(tag || "").trim().replace(/^#+/, ""))
+        .filter(tag => {
+          if (!tag) return false;
+          const k = tag.toLowerCase();
+          if (seenYaml.has(k)) return false;
+          seenYaml.add(k);
+          return true;
+        });
       out.push("---", `title: ${yaml(doc.title)}`);
       if (doc.url) out.push(`source: ${yaml(doc.url)}`, `conversation_id: ${yaml(doc.id)}`);
       if (doc.createdIso) out.push(`created: ${doc.createdIso}`);
       if (doc.updatedIso) out.push(`updated: ${doc.updatedIso}`);
       if (doc.model) out.push(`model: ${yaml(doc.model)}`);
-      out.push(`messages: ${doc.messages.filter(m => m.role !== "step").length}`, "tags:", `  - ${doc.tag}`, ...tags.split(",").map(tag => tag.trim()).filter(Boolean).map(tag => "  - " + yaml(tag)), "---", "");
-      if (tags) out.push(tags.split(",").map(tag => tag.trim().replace(/[^\p{L}\p{N} _-]/gu, "")).filter(Boolean).map(tag => "[[" + tag + "]]").join(" · "), "");
+      out.push(`messages: ${doc.messages.filter(m => m.role !== "step").length}`, "tags:", ...yamlTags.map((tag, i) => `  - ${i === 0 && /^[a-z0-9_-]+$/i.test(tag) ? tag : yaml(tag)}`), "---", "");
+      const seenLinks = new Set();
+      const wikilinks = String(tags || "").split(",")
+        .map(tag => tag.trim().replace(/^#+/, "").replace(/[\x00-\x1f\x7f\[\]#|^:<>/"\\?*]/g, "").trim())
+        .filter(tag => {
+          if (!tag) return false;
+          const k = tag.toLowerCase();
+          if (seenLinks.has(k)) return false;
+          seenLinks.add(k);
+          return true;
+        });
+      if (wikilinks.length) out.push(wikilinks.map(tag => `[[${tag}]]`).join(" · "), "");
     }
     out.push(`# ${doc.title}`, "");
     const meta = [doc.created && `${t("renderCreated")}: ${doc.created}`, doc.updated && `${t("renderUpdated")}: ${doc.updated}`,

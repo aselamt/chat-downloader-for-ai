@@ -1871,5 +1871,258 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(archive.isSafeUrl("https://example.com"), true);
   });
 
+  console.log("P4 export formats, privacy masking & Web Crypto archives");
+  const formats = require(path.join(root, "src/formats.js"));
+  const zlib = require("zlib");
+  const parseZipEntries = bytes => {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const out = [];
+    let offset = 0;
+    const dec = new TextDecoder();
+    while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+      const method = view.getUint16(offset + 8, true);
+      const compSize = view.getUint32(offset + 18, true);
+      const nameLen = view.getUint16(offset + 26, true);
+      const extraLen = view.getUint16(offset + 28, true);
+      const name = dec.decode(bytes.subarray(offset + 30, offset + 30 + nameLen));
+      const start = offset + 30 + nameLen + extraLen;
+      const raw = bytes.subarray(start, start + compSize);
+      const data = method === 8 ? new Uint8Array(zlib.inflateRawSync(raw)) : raw;
+      out.push({ name, method, data, text: dec.decode(data) });
+      offset = start + compSize;
+    }
+    return out;
+  };
+  const makeP4Conv = () => ({
+    conversation_id: "p4-conv-001",
+    title: "Türkçe Başlık 🚀 alice@example.com sk-1234567890abcdef",
+    create_time: 1735689600,
+    update_time: 1735693200,
+    current_node: "m3",
+    mapping: {
+      m1: {
+        id: "m1", parent: null, children: ["m2"],
+        message: {
+          id: "m1", author: { role: "user" }, create_time: 1735689600,
+          content: { content_type: "text", parts: ["Merhaba dünya! Contact bob@test.org or +90 555 123 45 67\n=HYPERLINK(\"http://evil\")"] },
+          metadata: {}
+        }
+      },
+      m2: {
+        id: "m2", parent: "m1", children: ["m3"],
+        message: {
+          id: "m2", author: { role: "assistant" }, create_time: 1735689660,
+          content: {
+            content_type: "text",
+            parts: [
+              "Here is code with api_key=\"supersecretvalue\" and Bearer abcdefghij.klmnop\n\n```python\ndef selam(ad):\n    return f'Merhaba {ad} 🚀'\n```\n\n```../../../evil\nraw text stays lossless\n```\n\n```javascript\nconsole.log('ikinci');\n```"
+            ]
+          },
+          metadata: { model_slug: "gpt-4o" }
+        }
+      },
+      m3: {
+        id: "m3", parent: "m2", children: [],
+        message: {
+          id: "m3", author: { role: "user" }, create_time: 1735689720,
+          content: { content_type: "text", parts: ["İkinci istem: çğışöüÇĞİŞÖÜ"] },
+          metadata: {}
+        }
+      }
+    }
+  });
+  const entryText = (res, name) => new TextDecoder().decode(res.entries.find(e => e.name === name).data);
+
+  await test("P4.1: EPUB ZIP has mimetype first & uncompressed, valid OPF/nav/XHTML and Unicode", async () => {
+    const { ctx } = makeCtx(async () => new Response("", { status: 404 }));
+    const res = await core.exportConversation({
+      id: "p4-epub", ctx: { ...ctx, lang: "tr" },
+      opts: { formats: ["epub"], attachments: false, textMode: "1", steps: false },
+      conversation: makeP4Conv()
+    });
+    const epubEntry = res.entries.find(e => e.name === "conversation.epub");
+    assert.ok(epubEntry, "conversation.epub emitted");
+    const items = parseZipEntries(epubEntry.data);
+    assert.ok(items.length >= 5, "EPUB has required entries");
+    assert.strictEqual(items[0].name, "mimetype", "mimetype must be first");
+    assert.strictEqual(items[0].method, 0, "mimetype must be uncompressed (stored)");
+    assert.strictEqual(items[0].text, "application/epub+zip");
+    const byName = Object.fromEntries(items.map(i => [i.name, i.text]));
+    for (const file of ["META-INF/container.xml", "book.opf", "chat.xhtml", "nav.xhtml"]) {
+      assert.ok(byName[file], `missing ${file}`);
+      assert.ok(byName[file].startsWith('<?xml version="1.0" encoding="UTF-8"?>'), `${file} has XML decl`);
+    }
+    assert.ok(byName["book.opf"].includes('href="chat.xhtml"') && byName["book.opf"].includes('properties="nav"'));
+    assert.ok(byName["nav.xhtml"].includes('epub:type="toc"') && byName["nav.xhtml"].includes('href="chat.xhtml"'));
+    assert.ok(byName["chat.xhtml"].includes("Türkçe Başlık 🚀") && byName["chat.xhtml"].includes("çğışöüÇĞİŞÖÜ"));
+    assert.ok(!byName["chat.xhtml"].includes("\u0000"), "no XML-illegal control chars");
+  });
+
+  await test("P4.2: JSONL emits one parseable line per message preserving order and roles", async () => {
+    const { ctx } = makeCtx(async () => new Response("", { status: 404 }));
+    const res = await core.exportConversation({
+      id: "p4-jsonl", ctx,
+      opts: { formats: ["jsonl"], attachments: false, textMode: "1", steps: false },
+      conversation: makeP4Conv()
+    });
+    const raw = entryText(res, "conversation.jsonl");
+    const lines = raw.trimEnd().split("\n");
+    assert.strictEqual(lines.length, 3);
+    const parsed = lines.map(line => JSON.parse(line));
+    assert.deepStrictEqual(parsed.map(r => r.role), ["user", "assistant", "user"]);
+    assert.ok(parsed[0].content.includes("Merhaba dünya!") && parsed[0].content.includes("\n"));
+    assert.strictEqual(parsed[1].model, "gpt-4o");
+    assert.ok(parsed[2].content.includes("çğışöüÇĞİŞÖÜ"));
+    // Empty messages produce empty string, not a stray blank line
+    const emptyDoc = { title: "Empty", messages: [], leftover: [] };
+    const namesMap = {};
+    const puts = new Map();
+    await formats.extras(emptyDoc, { formats: ["jsonl"] }, ctx, (k, v) => puts.set(k, v), namesMap);
+    assert.strictEqual(puts.get("conversation.jsonl"), "");
+  });
+
+  await test("P4.3: Notion import package emits Markdown, CSV and local attachment links", async () => {
+    const { impl } = makeFetch();
+    const { ctx } = makeCtx(impl);
+    const res = await core.exportConversation({
+      id: ID, ctx,
+      opts: { formats: ["notion"], attachments: true, textMode: "1", steps: false }
+    });
+    assert.strictEqual(res.names.notion, "notion.md");
+    assert.strictEqual(res.names.notionCsv, "notion.csv");
+    const md = entryText(res, "notion.md");
+    const csvBytes = res.entries.find(e => e.name === "notion.csv").data;
+    assert.deepStrictEqual([...csvBytes.slice(0, 3)], [0xef, 0xbb, 0xbf], "notion.csv has UTF-8 BOM");
+    const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(csvBytes);
+    assert.ok(md.includes("attachments/"), "notion.md links local attachments");
+    assert.ok(!md.startsWith("---\n"), "notion.md has no Obsidian frontmatter");
+    assert.ok(csv.startsWith('\ufeff"Name","Role","Speaker","Model","Date","Content","Attachments","Source"\r\n'));
+    assert.ok(csv.includes("attachments/"), "notion.csv links local attachments");
+    // Formula neutralization in CSV
+    const csvFormula = formats.toNotionCsv(render.buildDocument(makeP4Conv(), { t, report: { attachments: [] }, id: "p4-f" }), t);
+    assert.ok(!csvFormula.includes('"=HYPERLINK'), "formula must be neutralized");
+  });
+
+  await test("P4.4: Obsidian YAML tags and wikilinks are valid with special characters", () => {
+    const doc = render.buildDocument(makeP4Conv(), { t, report: { attachments: [] }, id: "p4-obs" });
+    const md = render.toMarkdown(doc, { t, obsidian: true, tags: ' #yapay:zekâ, "özel", [[kötü|bağ]], yapay:zekâ, , ' });
+    assert.ok(md.startsWith("---\n"), "has YAML frontmatter");
+    const fm = md.split("---")[1];
+    assert.ok(fm.includes("  - chatgpt\n"), "safe doc.tag stays unquoted");
+    assert.ok(fm.includes('  - "yapay:zekâ"'), "colon tag is YAML-quoted");
+    assert.ok(fm.includes('  - "\\"özel\\""'), "quoted tag is escaped");
+    assert.strictEqual((fm.match(/yapay:zekâ/g) || []).length, 1, "duplicate tags deduplicated");
+    assert.ok(md.includes("[[yapayzekâ]]"), "wikilink strips colon but preserves Unicode");
+    assert.ok(md.includes("[[kötübağ]]"), "wikilink strips brackets and pipe");
+    assert.ok(!md.includes("[[]]"), "no empty wikilink");
+    const specialDoc = { ...doc, tag: "site:special #1" };
+    const specialMd = render.toMarkdown(specialDoc, { t, obsidian: true, tags: "" });
+    assert.ok(specialMd.includes('  - "site:special #1"\n'), "special doc.tag is YAML-quoted");
+  });
+
+  await test("P4.5: Prompt library contains only user prompts with source metadata", async () => {
+    const { ctx } = makeCtx(async () => new Response("", { status: 404 }));
+    const res = await core.exportConversation({
+      id: "p4-prompts", ctx,
+      opts: { formats: ["prompts"], attachments: false, textMode: "1", steps: true },
+      conversation: makeP4Conv()
+    });
+    const pm = entryText(res, "prompts.md");
+    assert.ok(pm.includes("https://chatgpt.com/c/p4-prompts"), "includes source URL");
+    assert.ok(pm.includes("## Prompt 1") && pm.includes("## Prompt 2"));
+    assert.ok(pm.includes("Merhaba dünya!") && pm.includes("İkinci istem: çğışöüÇĞİŞÖÜ"));
+    assert.ok(!pm.includes("def selam"), "assistant code must not appear in prompts.md");
+  });
+
+  await test("P4.6: Code blocks extract losslessly to safe unique language-mapped files", async () => {
+    const { ctx } = makeCtx(async () => new Response("", { status: 404 }));
+    const res = await core.exportConversation({
+      id: "p4-code", ctx,
+      opts: { formats: ["code"], attachments: false, textMode: "1", steps: false },
+      conversation: makeP4Conv()
+    });
+    assert.strictEqual(formats.safeCodeExt("python3"), "py");
+    assert.strictEqual(formats.safeCodeExt("c#"), "cs");
+    assert.strictEqual(formats.safeCodeExt("../../../etc/passwd"), "txt");
+    assert.strictEqual(formats.safeCodeExt("js;rm -rf"), "txt");
+    const codeEntries = res.entries.filter(e => e.name.startsWith("code/"));
+    assert.strictEqual(codeEntries.length, 3);
+    assert.strictEqual(new Set(codeEntries.map(e => e.name)).size, 3, "unique filenames");
+    assert.deepStrictEqual(codeEntries.map(e => e.name), ["code/001.py", "code/002.txt", "code/003.js"]);
+    const py = new TextDecoder().decode(codeEntries[0].data);
+    assert.ok(py.includes("def selam(ad):\n    return f'Merhaba {ad} 🚀'\n"), "lossless Unicode code");
+    assert.strictEqual(new TextDecoder().decode(codeEntries[1].data), "raw text stays lossless\n");
+    const indexMd = entryText(res, "code.md");
+    assert.ok(indexMd.includes("[code/001.py](code/001.py)"));
+  });
+
+  await test("P4.7: Masking hides sensitive samples across formats, tags, titles and reports with visible scope limits", async () => {
+    const { impl } = makeFetch();
+    const { ctx } = makeCtx(impl);
+    const res = await core.exportConversation({
+      id: "p4-mask", ctx,
+      opts: { formats: ["md", "html", "txt", "json", "csv", "jsonl", "epub", "notion", "prompts", "code"], obsidian: true, mask: true, attachments: true, gallery: true, tags: "secret@example.com, team", textMode: "1", steps: false },
+      conversation: makeP4Conv()
+    });
+    assert.ok(!res.title.includes("alice@example.com") && !res.title.includes("sk-1234567890abcdef"), "title masked");
+    assert.strictEqual(res.doc.url, "", "URL cleared when masked");
+    assert.strictEqual(res.report.options.mask, true);
+    assert.ok(res.report.mask_scope && /pattern masking/i.test(res.report.mask_scope), "report records scope limits");
+    assert.strictEqual(res.report.attachments.length, 0, "attachments disabled when masked");
+    const leaks = ["alice@example.com", "bob@test.org", "secret@example.com", "sk-1234567890abcdef", "+90 555 123 45 67", "supersecretvalue", "abcdefghij.klmnop"];
+    for (const entry of res.entries) {
+      const content = entry.name.endsWith(".epub")
+        ? parseZipEntries(entry.data).map(i => i.text).join("\n")
+        : new TextDecoder().decode(entry.data);
+      for (const secret of leaks) assert.ok(!content.includes(secret), `leak "${secret}" in ${entry.name}`);
+    }
+    const spHtml = fs.readFileSync(path.join(root, "sidepanel.html"), "utf8");
+    assert.ok(spHtml.includes('id="mask-scope-note"'), "UI shows masking scope limitations");
+  });
+
+  await test("P4.8 & P4.9: Web Crypto .csi encrypt/decrypt round-trip, no plaintext leak, rejects wrong password & corrupt data", async () => {
+    const secretPayload = new TextEncoder().encode("PK\x03\x04ZIP-SECRET-CONTENT-TÜRKÇE-🚀");
+    const password = "correct-horse-battery-staple";
+    const encryptedBlob = await formats.crypt(secretPayload, password, false);
+    const encryptedBytes = new Uint8Array(await encryptedBlob.arrayBuffer());
+    assert.strictEqual(new TextDecoder().decode(encryptedBytes.slice(0, 4)), "CSI1", "CSI1 magic header");
+    assert.ok(!new TextDecoder("latin1").decode(encryptedBytes).includes("ZIP-SECRET-CONTENT"), "no plaintext leak");
+    const decryptedBlob = await formats.crypt(encryptedBytes, password, true);
+    const decryptedBytes = new Uint8Array(await decryptedBlob.arrayBuffer());
+    assert.deepStrictEqual(decryptedBytes, secretPayload, "original ZIP bytes recovered");
+
+    // Wrong password must reject without producing output
+    await assert.rejects(() => formats.crypt(encryptedBytes, "wrong-password-12345", true));
+    // Tampered ciphertext must reject
+    const tampered = encryptedBytes.slice();
+    tampered[tampered.length - 1] ^= 0xff;
+    await assert.rejects(() => formats.crypt(tampered, password, true));
+    // Tampered header (AAD) must reject
+    const badHeader = encryptedBytes.slice();
+    badHeader[10] ^= 0x01;
+    await assert.rejects(() => formats.crypt(badHeader, password, true));
+    // Truncated / bad magic / empty password must reject
+    await assert.rejects(() => formats.crypt(encryptedBytes.slice(0, 20), password, true), /Invalid CSI1 archive/);
+    const badMagic = encryptedBytes.slice();
+    badMagic[0] = 0x58;
+    await assert.rejects(() => formats.crypt(badMagic, password, true), /Invalid CSI1 archive/);
+    await assert.rejects(() => formats.crypt(secretPayload, "", false), /Password is required/);
+
+    // Verify password is never persisted in settings or profiles
+    const spSrc = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    assert.ok(!spSrc.includes('"password"'), "password not in SETTING_FIELDS");
+    const mgrSrc = fs.readFileSync(path.join(root, "src/manager.js"), "utf8");
+    assert.ok(mgrSrc.includes("delete copy.password"), "manager deletes password before saving");
+  });
+
+  await test("P4.10: Unsupported encryption/save options are explicitly rejected", () => {
+    const expSrc = fs.readFileSync(path.join(root, "src/exporter.js"), "utf8");
+    assert.ok(expSrc.includes("pw.length < 12 || opts.saveMode !== \"zip\" || opts.formats.includes(\"pdf\")"), "exporter guards invalid encryption options");
+    assert.ok(expSrc.includes("opts.fileName = globalThis.__csi.formats.mask(opts.fileName)"), "exporter masks fileName");
+    assert.ok(expSrc.includes('downloadFormats[0] !== "notion"') && expSrc.includes('downloadFormats[0] !== "code"') && expSrc.includes('downloadFormats[0] !== "prompts"'), "multi-file extra formats always zipped");
+    const spSrc = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    assert.ok(spSrc.includes("options.password.length < 12 || options.saveMode !== \"zip\" || options.formats.includes(\"pdf\")"), "sidepanel guards invalid encryption options");
+  });
+
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);
 })();
