@@ -27,6 +27,14 @@
   }
   const isoTime = seconds => { const d = new Date(seconds * 1000); return seconds && !Number.isNaN(d.getTime()) ? d.toISOString() : ""; };
   const isUrl = url => typeof url === "string" && /^https?:\/\//i.test(url);
+  const safeLocalPath = raw => {
+    if (typeof raw !== "string" || !raw || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith("/") || raw.includes(":")) return false;
+    let decoded;
+    try { decoded = decodeURIComponent(raw); } catch { return false; }
+    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("/") || decoded.includes(":")) return false;
+    const bad = seg => !seg || seg === "." || seg === "..";
+    return !raw.split("/").some(bad) && !decoded.split("/").some(bad);
+  };
 
   // Turns citation markers into footnote markers numbered across the document; remaining links become "Sources".
   function referencesFor(message, footnotes) {
@@ -389,7 +397,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#000;--side:#000;--fg:#ececec;--muted:#9b9b9b;--line:#262626;--hover:#161616;--active:#212121;--bubble:#2a2a2a;--code:#0f0f0f;--codehead:#212121;--link:#6aa5ff;--chip:#1c1c1c}}
 :root[data-theme="Light"]{color-scheme:light;--bg:#fff;--side:#fafafa;--fg:#151515;--muted:#555;--line:#ddd;--hover:#eee;--bubble:#eee;--active:#ddd;--code:#fafafa;--codehead:#eee;--link:#1358af;--chip:#eee}
 :root[data-theme="Dark"]{color-scheme:dark;--bg:#111;--side:#191919;--fg:#eee;--muted:#bbb;--line:#434343;--hover:#292929;--bubble:#292929;--active:#333;--code:#222;--codehead:#333;--link:#8bc1ff;--chip:#333}
-.sidebar details{padding:4px 12px;font-size:13px;max-height:40vh;overflow:auto}.sidebar summary{cursor:pointer}.sidebar details label,.result{display:flex;align-items:center;justify-content:space-between;gap:5px}.sidebar details select,.sidebar details input{max-width:130px;margin:3px}.result a{flex:1;min-width:0}.result button{background:none;border:0;color:inherit;cursor:pointer;font-size:18px}
+.sidebar details{padding:4px 12px;font-size:13px;max-height:42vh;overflow:auto}.sidebar summary{cursor:pointer}.sidebar details label,.result{display:flex;align-items:center;justify-content:space-between;gap:5px}.sidebar details select,.sidebar details input{max-width:130px;margin:3px}.sidebar .filter-reset{margin:6px 0 2px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:inherit;font:inherit;font-size:12px;cursor:pointer;width:100%}.sidebar .filter-reset:hover{background:var(--hover)}.result{align-items:center}.result a{flex:1;min-width:0}.result button{background:none;border:0;color:inherit;cursor:pointer;font-size:16px;padding:2px 4px;line-height:1}.result .tag-toggle{font-size:13px;color:var(--muted)}.row-tags{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 4px 28px;align-items:center}.tag-chip{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;background:var(--chip);border:1px solid var(--line);font-size:11px;color:var(--muted);max-width:100%}.tag-chip button{border:0;background:none;color:inherit;cursor:pointer;padding:0 1px;font-size:12px;line-height:1}.tag-form{display:flex;gap:4px;padding:0 10px 6px 28px}.tag-form input{flex:1;min-width:0;padding:3px 7px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:11.5px}.tag-form button{padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--chip);color:inherit;font:inherit;font-size:11.5px;cursor:pointer}.file-gallery{padding:0 24px 80px}.file-gallery h2{font-size:16px;margin:16px 0 10px}.file-gallery ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}.file-gallery li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--code);font-size:13.5px}.file-gallery li a{color:var(--link);text-decoration:none;overflow-wrap:anywhere}.file-gallery li .src-chat{color:var(--muted);font-size:12px;white-space:nowrap}.top .meta a{color:var(--link);text-decoration:none}
 *{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 ui-sans-serif,-apple-system,system-ui,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 .app{display:flex;height:100vh}.toc{margin:0 0 28px;padding:14px 18px;border:1px solid var(--line);border-radius:14px;font-size:14px}.toc h2{margin:0 0 6px;font-size:15px}.toc ol{margin:0;padding-left:1.4em}.toc a{color:var(--link);text-decoration:none}.sidebar{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
 .side-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;font-size:20px;font-weight:600;line-height:1.3}
@@ -437,7 +445,7 @@ sup.fn a{font-size:.72em;text-decoration:none;padding:0 .3em;border-radius:6px;b
     return parts;
   }
   function archiveRow(row) {
-    return { t: row.title, d: row.day, h: "chats/" + row.folder + "/" + row.html,
+    return { id: row.id || "", t: row.title, d: row.day, h: "chats/" + row.folder + "/" + row.html,
       site: row.source || "ChatGPT", ...row.search };
   }
 
@@ -446,52 +454,125 @@ sup.fn a{font-size:.72em;text-decoration:none;padding:0 .3em;border-radius:6px;b
     const nav = document.getElementById("chat-list");
     if (!nav?.dataset.multi) return;
     const tr = document.documentElement.lang.startsWith("tr");
-    const chats = window.CSI_CHATS || [], { root, current } = nav.dataset;
+    const chats = window.CSI_CHATS || [], { root, current, gallery } = nav.dataset;
+    const safePath = raw => {
+      if (typeof raw !== "string" || !raw || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith("/") || raw.includes(":")) return false;
+      let decoded;
+      try { decoded = decodeURIComponent(raw); } catch { return false; }
+      if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("/") || decoded.includes(":")) return false;
+      const bad = seg => !seg || seg === "." || seg === "..";
+      return !raw.split("/").some(bad) && !decoded.split("/").some(bad);
+    };
+    const path = value => root + value.split("/").map(encodeURIComponent).join("/");
+    const metaScheme = document.querySelector('meta[name="color-scheme"]');
     const q = document.getElementById("q"), controls = document.createElement("details");
     const summary = document.createElement("summary");
     summary.textContent = tr ? "Filtreler ve görünüm" : "Filters and display";
     controls.append(summary);
     q.parentNode.after(controls);
-    const control = (type, label, values) => {
+    if (gallery) {
+      const glink = document.createElement("a");
+      glink.className = "chat";
+      glink.href = path("gallery.html");
+      glink.textContent = tr ? "🖼 Görsel ve dosya galerisi" : "🖼 Image & file gallery";
+      controls.after(glink);
+    }
+    const control = (type, label, values, emptyLabel = "—") => {
       const tag = values ? "select" : "input";
       const el = document.createElement(tag);
-      if (values) for (const value of ["", ...values]) el.add(new Option(value || "—", value));
+      if (values) for (const value of ["", ...values]) el.add(new Option(value || emptyLabel, value));
       else el.type = type;
       const wrap = document.createElement("label");
       wrap.append(label, el);
       controls.append(wrap);
       return el;
     };
-    const choices = key => [...new Set(chats.flatMap(c => c[key] || []).filter(Boolean))].sort();
+    const choices = key => [...new Set(chats.flatMap(c => [].concat(c[key] || [])).filter(Boolean))].sort();
     const site = control("", tr ? "Platform" : "Site", choices("site"));
     const model = control("", "Model", choices("models"));
+    const tagFilter = control("", tr ? "Etiket" : "Tag", []);
     const from = control("date", tr ? "Başlangıç" : "From");
     const to = control("date", tr ? "Bitiş" : "Until");
     const code = control("checkbox", tr ? "Kod" : "Code");
     const stars = control("checkbox", tr ? "Favoriler" : "Favorites");
-    const theme = control("", tr ? "Tema" : "Theme", ["Light", "Dark"]);
+    const theme = control("", tr ? "Tema" : "Theme", ["Light", "Dark"], tr ? "Sistem" : "System");
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "filter-reset";
+    reset.textContent = tr ? "Filtreleri sıfırla" : "Reset filters";
+    controls.append(reset);
     // file: storage can be unavailable or scoped per document.
     const read = key => { try { return localStorage.getItem("csi:" + key) || ""; } catch { return ""; } };
-    const write = (key, value) => { try { localStorage.setItem("csi:" + key, value); } catch {} };
-    theme.value = read("theme");
-    const favorite = new Set(chats.filter(c => read(c.h) === "1").map(c => c.h));
-    const path = value => root + value.split("/").map(encodeURIComponent).join("/");
+    const write = (key, value) => {
+      try {
+        if (value === "" || value === null || value === undefined) localStorage.removeItem("csi:" + key);
+        else localStorage.setItem("csi:" + key, value);
+      } catch {}
+    };
+    const parseTags = raw => {
+      if (!raw) return [];
+      const arr = Array.isArray(raw) ? raw : String(raw).split(",");
+      const seen = new Set(), out = [];
+      for (const item of arr) {
+        const clean = String(item || "").trim();
+        const k = clean.toLowerCase();
+        if (clean && !seen.has(k)) { seen.add(k); out.push(clean); }
+      }
+      return out;
+    };
+    const loadTags = c => {
+      const stored = read("tags:" + c.h);
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) return parseTags(parsed);
+        } catch {}
+      }
+      return parseTags(c.tags);
+    };
+    const tagsByChat = new Map(chats.map(c => [c.h, loadTags(c)]));
+    const saveTags = (chatKey, list) => {
+      tagsByChat.set(chatKey, list);
+      write("tags:" + chatKey, JSON.stringify(list));
+    };
+    const syncTagFilter = () => {
+      const prev = tagFilter.value;
+      const all = [...new Set([...tagsByChat.values()].flat())].sort((a, b) => a.localeCompare(b));
+      tagFilter.replaceChildren(new Option("—", ""), ...all.map(tag => new Option(tag, tag)));
+      tagFilter.value = all.includes(prev) ? prev : "";
+    };
+    const applyTheme = value => {
+      const valid = value === "Light" || value === "Dark" ? value : "";
+      theme.value = valid;
+      document.documentElement.dataset.theme = valid;
+      if (metaScheme) metaScheme.content = valid ? valid.toLowerCase() : "light dark";
+    };
+    const loadFavorites = () => new Set(chats.filter(c => read(c.h) === "1").map(c => c.h));
+    let favorite = loadFavorites();
+    const openTagEditors = new Set();
+    applyTheme(read("theme"));
+    syncTagFilter();
     function draw() {
-      document.documentElement.dataset.theme = theme.value;
       const needle = q.value.trim().toLowerCase();
       nav.replaceChildren();
       for (const c of chats) {
-        if ((site.value && site.value !== c.site) || (model.value && !c.models?.includes(model.value)) ||
-            (from.value && c.d < from.value) || (to.value && c.d > to.value) || (stars.checked && !favorite.has(c.h))) continue;
-        const hay = code.checked ? c.code : [c.t, c.text, c.tags].join(" ");
-        if (!hay || !hay.toLowerCase().includes(needle)) continue;
-        const row = document.createElement("div"), a = document.createElement("a"), star = document.createElement("button");
+        const chatTags = tagsByChat.get(c.h) || [];
+        if ((site.value && site.value !== c.site) ||
+            (model.value && !c.models?.includes(model.value)) ||
+            (tagFilter.value && !chatTags.some(t => t.toLowerCase() === tagFilter.value.toLowerCase())) ||
+            (from.value && (!c.d || c.d < from.value)) ||
+            (to.value && (!c.d || c.d > to.value)) ||
+            (stars.checked && !favorite.has(c.h))) continue;
+        const hay = code.checked ? String(c.code || "") : [c.t, c.text, ...chatTags].filter(Boolean).join(" ");
+        if (code.checked ? (!hay.trim() || !hay.toLowerCase().includes(needle)) : (needle && !hay.toLowerCase().includes(needle))) continue;
+        const row = document.createElement("div"), a = document.createElement("a"), star = document.createElement("button"), tagBtn = document.createElement("button");
         row.className = "result";
         a.className = "chat" + (current === c.h ? " active" : "");
-        a.href = path(c.h);
+        if (safePath(c.h)) a.href = path(c.h);
         a.textContent = c.t;
-        a.title = [c.t, c.site, c.d, c.tags].filter(Boolean).join(" · ");
+        a.title = [c.t, c.site, c.d, chatTags.join(", ")].filter(Boolean).join(" · ");
         if (current === c.h) a.setAttribute("aria-current", "page");
+        star.type = "button";
         star.textContent = favorite.has(c.h) ? "★" : "☆";
         star.setAttribute("aria-label", (tr ? "Favori " : "Favorite ") + c.t);
         star.setAttribute("aria-pressed", String(favorite.has(c.h)));
@@ -500,13 +581,70 @@ sup.fn a{font-size:.72em;text-decoration:none;padding:0 .3em;border-radius:6px;b
           write(c.h, favorite.has(c.h) ? "1" : "0");
           draw();
         };
-        row.append(star, a);
+        tagBtn.type = "button";
+        tagBtn.className = "tag-toggle";
+        tagBtn.textContent = "+";
+        tagBtn.title = tr ? "Etiket ekle" : "Add tag";
+        tagBtn.setAttribute("aria-label", (tr ? "Etiket ekle " : "Add tag ") + c.t);
+        tagBtn.onclick = () => {
+          if (!openTagEditors.delete(c.h)) openTagEditors.add(c.h);
+          draw();
+        };
+        row.append(star, a, tagBtn);
         nav.append(row);
-        if (c.files?.length) {
+        if (chatTags.length) {
+          const tagsWrap = document.createElement("div");
+          tagsWrap.className = "row-tags";
+          for (const tag of chatTags) {
+            const chip = document.createElement("span");
+            chip.className = "tag-chip";
+            const label = document.createElement("span");
+            label.textContent = tag;
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.textContent = "×";
+            rm.setAttribute("aria-label", (tr ? "Etiketi kaldır " : "Remove tag ") + tag);
+            rm.onclick = () => {
+              const next = (tagsByChat.get(c.h) || []).filter(item => item.toLowerCase() !== tag.toLowerCase());
+              saveTags(c.h, next);
+              syncTagFilter();
+              draw();
+            };
+            chip.append(label, rm);
+            tagsWrap.append(chip);
+          }
+          nav.append(tagsWrap);
+        }
+        if (openTagEditors.has(c.h)) {
+          const form = document.createElement("form");
+          form.className = "tag-form";
+          const input = document.createElement("input");
+          input.type = "text";
+          input.maxLength = 40;
+          input.placeholder = tr ? "Yeni etiket" : "New tag";
+          input.setAttribute("aria-label", tr ? "Yeni etiket" : "New tag");
+          const add = document.createElement("button");
+          add.type = "submit";
+          add.textContent = tr ? "Ekle" : "Add";
+          form.onsubmit = e => {
+            e.preventDefault();
+            const val = input.value.trim();
+            if (!val) return;
+            const next = parseTags([...(tagsByChat.get(c.h) || []), val]);
+            saveTags(c.h, next);
+            openTagEditors.delete(c.h);
+            syncTagFilter();
+            draw();
+          };
+          form.append(input, add);
+          nav.append(form);
+        }
+        const safeFiles = Array.isArray(c.files) ? c.files.filter(safePath) : [];
+        if (safeFiles.length) {
           const files = document.createElement("details"), title = document.createElement("summary");
-          title.textContent = "📎 " + c.files.length;
+          title.textContent = "📎 " + safeFiles.length;
           files.append(title);
-          for (const file of c.files) {
+          for (const file of safeFiles) {
             const link = document.createElement("a");
             link.href = path(file); link.textContent = file.split("/").pop(); link.className = "chat"; link.download = "";
             files.append(link);
@@ -516,7 +654,37 @@ sup.fn a{font-size:.72em;text-decoration:none;padding:0 .3em;border-radius:6px;b
       }
       if (!nav.childElementCount) nav.textContent = nav.dataset.empty;
     }
-    controls.onchange = () => { write("theme", theme.value); draw(); };
+    reset.onclick = () => {
+      q.value = "";
+      site.value = "";
+      model.value = "";
+      tagFilter.value = "";
+      from.value = "";
+      to.value = "";
+      code.checked = false;
+      stars.checked = false;
+      draw();
+    };
+    theme.onchange = () => {
+      write("theme", theme.value);
+      applyTheme(theme.value);
+    };
+    controls.onchange = e => {
+      if (e.target === theme) return;
+      draw();
+    };
+    window.addEventListener("storage", e => {
+      if (!e.key || !e.key.startsWith("csi:")) return;
+      if (e.key === "csi:theme") applyTheme(read("theme"));
+      else if (e.key.startsWith("csi:tags:")) {
+        const key = e.key.slice(9);
+        const match = chats.find(c => c.h === key);
+        if (match) { tagsByChat.set(key, loadTags(match)); syncTagFilter(); }
+      } else {
+        favorite = loadFavorites();
+      }
+      draw();
+    });
     q.oninput = draw;
     draw();
     nav.querySelector(".active")?.scrollIntoView({ block: "center" });
@@ -531,14 +699,16 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-copy
 
   function pageShell({ t, lang, title, layout, headerTitle, meta, body, brand = "ChatGPT" }) {
     const multi = layout.mode === "multi";
+    const galleryAttr = layout.hasGallery ? ' data-gallery="1"' : "";
     const side = multi
       ? `<div class="search"><input id="q" type="search" placeholder="${escapeHtml(t("htmlSearch"))}" aria-label="${escapeHtml(t("htmlSearch"))}"></div>
 <p class="side-title">${escapeHtml(t("htmlRecent"))}</p>
-<nav id="chat-list" data-multi="1" data-root="${escapeHtml(layout.root || "")}" data-current="${escapeHtml(layout.current || "")}" data-empty="${escapeHtml(t("htmlNoMatch"))}"><noscript><a class="chat" href="${escapeHtml((layout.root || "") + "index.html")}">${escapeHtml(t("htmlRecent"))}</a></noscript></nav>`
+<nav id="chat-list" data-multi="1" data-root="${escapeHtml(layout.root || "")}" data-current="${escapeHtml(layout.current || "")}" data-empty="${escapeHtml(t("htmlNoMatch"))}"${galleryAttr}><noscript><a class="chat" href="${escapeHtml((layout.root || "") + "index.html")}">${escapeHtml(t("htmlRecent"))}</a></noscript></nav>`
       : `<p class="side-title">${escapeHtml(t("htmlRecent"))}</p>
 <nav id="chat-list"><a class="chat active" aria-current="page" title="${escapeHtml(title)}">${escapeHtml(title)}</a></nav>`;
     return `<!doctype html>
 <html lang="${escapeHtml(lang || "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="${CSP}">
 <title>${escapeHtml(title)}</title><style>${CSS}</style></head><body>
 <input type="checkbox" id="nav-toggle" aria-hidden="true">
@@ -546,7 +716,7 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-copy
 <aside class="sidebar"><div class="side-head"><span>${escapeHtml(brand)}</span><label class="icon-btn" for="nav-toggle" aria-label="${escapeHtml(t("htmlCloseMenu"))}">✕</label></div>
 ${side}
 </aside><label class="scrim" for="nav-toggle"></label>
-<main><header class="top"><label class="icon-btn" for="nav-toggle" aria-label="${escapeHtml(t("htmlMenu"))}">☰</label><h1>${escapeHtml(headerTitle)}</h1><span class="meta">${escapeHtml(meta || "")}</span></header>
+<main><header class="top"><label class="icon-btn" for="nav-toggle" aria-label="${escapeHtml(t("htmlMenu"))}">☰</label><h1>${escapeHtml(headerTitle)}</h1><span class="meta">${meta || ""}</span></header>
 <div class="scroll">${body}</div></main>
 </div>
 ${multi ? `<script src="${escapeHtml((layout.root || "") + "assets/chats.js")}"></script>\n` : ""}<script>${PAGE_SCRIPT}</script>
@@ -557,10 +727,10 @@ ${multi ? `<script src="${escapeHtml((layout.root || "") + "assets/chats.js")}">
   function fileChips(items, t, ctx) {
     const chips = items.map(item => {
       if (item.skipped) return `<span class="chip">${FILE_ICON}<span>${escapeHtml(item.label)} — ${escapeHtml(t("renderSkipped"))}</span></span>`;
-      if (!item.href) return `<span class="chip failed">${FILE_ICON}<span>${escapeHtml(item.label)} — ${escapeHtml(t("renderFailed"))}: ${escapeHtml(item.error)}</span></span>`;
+      if (!item.href || !safeLocalPath(item.href)) return `<span class="chip failed">${FILE_ICON}<span>${escapeHtml(item.label)} — ${escapeHtml(t("renderFailed"))}: ${escapeHtml(item.error || "unsafe path")}</span></span>`;
       return `<a class="chip" href="${escapeHtml(hrefFor(item.href))}">${FILE_ICON}<span>${escapeHtml(item.label)}</span></a>`;
     }).join("");
-    const details = items.filter(i => i.href && (i.text !== undefined || i.textError)).map(i => i.textError
+    const details = items.filter(i => i.href && safeLocalPath(i.href) && (i.text !== undefined || i.textError)).map(i => i.textError
       ? `<p class="failed">${escapeHtml(i.label)}: ${escapeHtml(i.textError)}</p>`
       : `<details class="file-text"${ctx.print ? " open" : ""}><summary>${escapeHtml(i.label)} — ${escapeHtml(t("renderAttachmentContent"))}</summary>${ctx.codeCard("", i.text)}</details>`).join("");
     return `<div class="chips">${chips}</div>${details}`;
@@ -583,10 +753,14 @@ ${multi ? `<script src="${escapeHtml((layout.root || "") + "assets/chats.js")}">
           : `<p class="chip">${FILE_ICON}<span>${escapeHtml(t("renderImage"))}</span></p>`;
       }
       if (block.type === "footnotes") {
-        return `<ol class="footnotes">${block.items.map(note => `<li id="fn-${note.n}" value="${note.n}"><a href="${escapeHtml(note.url)}" rel="noopener noreferrer" target="_blank">${escapeHtml(note.title)}</a></li>`).join("")}</ol>`;
+        const safeNotes = block.items.filter(note => isUrl(note?.url));
+        if (!safeNotes.length) return "";
+        return `<ol class="footnotes">${safeNotes.map(note => `<li id="fn-${note.n}" value="${note.n}"><a href="${escapeHtml(note.url)}" rel="noopener noreferrer" target="_blank">${escapeHtml(note.title)}</a></li>`).join("")}</ol>`;
       }
       if (block.type === "sources") {
-        return `<div class="sources"><div class="label">${escapeHtml(t("renderSources"))}</div>${block.items.map(s =>
+        const safeSources = block.items.filter(s => isUrl(s?.url));
+        if (!safeSources.length) return "";
+        return `<div class="sources"><div class="label">${escapeHtml(t("renderSources"))}</div>${safeSources.map(s =>
           `<a href="${escapeHtml(s.url)}" rel="noopener noreferrer" target="_blank" title="${escapeHtml(s.url)}">${escapeHtml(s.title)}</a>`).join("")}</div>`;
       }
       return block.type === "files" ? fileChips(block.items, t, ctx) : "";
@@ -615,9 +789,10 @@ ${multi ? `<script src="${escapeHtml((layout.root || "") + "assets/chats.js")}">
   // layout: { mode: "single" } | { mode: "multi", root: "../../", current: "chats/x/conversation.html" }
   function toHtml(doc, { t, exportedAt, lang, layout = { mode: "single" }, toc = false }) {
     labels.copy = t("renderCopy"); labels.done = t("renderCopied");
-    const meta = [doc.created, exportedAt && `${t("renderExported")}: ${exportedAt}`].filter(Boolean).join(" · ");
+    const metaText = escapeHtml([doc.created, exportedAt && `${t("renderExported")}: ${exportedAt}`].filter(Boolean).join(" · "));
+    const sourceLink = isUrl(doc.url) ? `${metaText ? " · " : ""}<a href="${escapeHtml(doc.url)}" rel="noopener noreferrer" target="_blank">${escapeHtml(doc.source || t("renderSources"))}</a>` : "";
     const ctx = { t, codeCard, img: hrefFor, toc, anchor: "msg-" };
-    return pageShell({ t, lang, title: doc.title, layout, headerTitle: doc.title, meta, brand: doc.source || undefined, body: `<div class="thread">${messagesHtml(doc, ctx)}</div>` });
+    return pageShell({ t, lang, title: doc.title, layout, headerTitle: doc.title, meta: metaText + sourceLink, brand: doc.source || undefined, body: `<div class="thread">${messagesHtml(doc, ctx)}</div>` });
   }
 
   // Print page for PDF: no sidebar or script, images embedded as data: URIs, light theme, page breaks.
@@ -657,20 +832,35 @@ ${sections.join("\n")}
   }
 
   // Landing page of a bulk export: full sidebar plus a welcome view.
-  function toHtmlIndex(count, { t, lang, brand }) {
+  function toHtmlIndex(count, { t, lang, brand, hasGallery = false }) {
     labels.copy = t("renderCopy"); labels.done = t("renderCopied");
-    return pageShell({ t, lang, title: t("bulkIndexTitle"), layout: { mode: "multi", root: "", current: "" }, headerTitle: t("bulkIndexTitle"),
-      brand, meta: String(count), body: `<div class="landing"><div><h2>${escapeHtml(t("htmlPickChat"))}</h2><p>${escapeHtml(String(count))} ${escapeHtml(t("htmlChatsWord"))}</p></div></div>` });
+    return pageShell({ t, lang, title: t("bulkIndexTitle"), layout: { mode: "multi", root: "", current: "", hasGallery }, headerTitle: t("bulkIndexTitle"),
+      brand, meta: escapeHtml(String(count)), body: `<div class="landing"><div><h2>${escapeHtml(t("htmlPickChat"))}</h2><p>${escapeHtml(String(count))} ${escapeHtml(t("htmlChatsWord"))}</p></div></div>` });
   }
 
-  // Image gallery. items: [{ src, conversation, href?, day }] — paths are relative to gallery.html.
-  function toGalleryHtml(items, { t, lang, multi }) {
-    const figures = items.map(item => `<figure><a href="${escapeHtml(hrefFor(item.src))}"><img loading="lazy" alt="${escapeHtml(item.conversation)}" src="${escapeHtml(hrefFor(item.src))}"></a>
-<figcaption>${item.href ? `<a href="${escapeHtml(hrefFor(item.href))}">${escapeHtml(item.conversation)}</a>` : escapeHtml(item.conversation)}${item.day ? ` · ${escapeHtml(item.day)}` : ""}</figcaption></figure>`);
-    const body = items.length ? `<div class="gallery">${figures.join("\n")}</div>` : `<div class="landing"><p>${escapeHtml(t("galleryEmpty"))}</p></div>`;
+  // Image and file gallery. items: [{ src, conversation, href?, day }], files: [{ src, name?, conversation?, href?, day? }].
+  function toGalleryHtml(items, { t, lang, multi, files = [] }) {
+    const tr = String(lang || "en").startsWith("tr");
+    const safeItems = (Array.isArray(items) ? items : []).filter(item => safeLocalPath(item?.src));
+    const safeFiles = (Array.isArray(files) ? files : []).filter(file => safeLocalPath(file?.src));
+    const figures = safeItems.map(item => {
+      const chatLink = item.href && safeLocalPath(item.href) ? `<a href="${escapeHtml(hrefFor(item.href))}">${escapeHtml(item.conversation)}</a>` : escapeHtml(item.conversation);
+      return `<figure><a href="${escapeHtml(hrefFor(item.src))}"><img loading="lazy" alt="${escapeHtml(item.conversation)}" src="${escapeHtml(hrefFor(item.src))}"></a>
+<figcaption>${chatLink}${item.day ? ` · ${escapeHtml(item.day)}` : ""}</figcaption></figure>`;
+    });
+    const fileRows = safeFiles.map(file => {
+      const name = file.name || file.src.split("/").pop();
+      const chatLink = file.href && safeLocalPath(file.href) ? `<a class="src-chat" href="${escapeHtml(hrefFor(file.href))}">${escapeHtml(file.conversation || file.day || name)}</a>` : (file.day ? `<span class="src-chat">${escapeHtml(file.day)}</span>` : "");
+      return `<li><a href="${escapeHtml(hrefFor(file.src))}">${escapeHtml(name)}</a>${chatLink}</li>`;
+    });
+    const fileSection = fileRows.length ? `<section class="file-gallery"><h2>${escapeHtml(tr ? "Dosyalar ve kod" : "Files & code")}</h2><ul>${fileRows.join("\n")}</ul></section>` : "";
+    const body = (figures.length ? `<div class="gallery">${figures.join("\n")}</div>` : "") + fileSection ||
+      `<div class="landing"><p>${escapeHtml(t("galleryEmpty"))}</p></div>`;
     labels.copy = t("renderCopy"); labels.done = t("renderCopied");
-    return pageShell({ t, lang, title: t("galleryTitle"), layout: multi ? { mode: "multi", root: "", current: "" } : { mode: "single" },
-      headerTitle: t("galleryTitle"), meta: `${items.length} ${t("galleryImagesWord")}`, body });
+    const metaParts = [`${safeItems.length} ${t("galleryImagesWord")}`];
+    if (safeFiles.length) metaParts.push(`${safeFiles.length} ${tr ? "dosya" : "files"}`);
+    return pageShell({ t, lang, title: t("galleryTitle"), layout: multi ? { mode: "multi", root: "", current: "", hasGallery: true } : { mode: "single" },
+      headerTitle: t("galleryTitle"), meta: escapeHtml(metaParts.join(" · ")), body });
   }
 
   // Markdown index of a bulk archive. rows: [{ title, day, ... }], link(row) → relative path
@@ -681,7 +871,7 @@ ${sections.join("\n")}
   const chatsData = chats => `window.CSI_CHATS=${JSON.stringify(chats).replace(/</g, "\\u003c")};\n`;
 
   const api = { snippets, archiveRow, textLines, cleanText, buildDocument, messageSummaries, toMarkdown, toText, toCsv, toHtml, toPrintHtml, toHtmlIndex, toGalleryHtml, toIndexMarkdown, chatsData,
-    markdownToHtml, escapeHtml, formatTime, hrefFor, FN_TOKEN };
+    markdownToHtml, escapeHtml, formatTime, hrefFor, safeLocalPath, FN_TOKEN };
   ns.render = api;
   if (typeof module !== "undefined") module.exports = api;
 })();

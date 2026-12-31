@@ -144,23 +144,21 @@ const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
 // Archive index: assets/archive.json is merged with new chats; index.md, index.html, the sidebar and the gallery are rewritten.
 async function writeArchiveIndex(manifest) {
-  const { render } = globalThis.__csi;
-  const previous = JSON.parse(await readText("assets/archive.json") || "{}");
-  const key = row => JSON.stringify([row.site || row.source?.toLowerCase() || "chatgpt", row.id]);
-  const ids = new Set(manifest.rows.map(key));
-  const rows = [...manifest.rows, ...(previous.rows || []).filter(row => !ids.has(key(row)))]
-    .sort((a, b) => String(b.day).localeCompare(String(a.day)));
-  const gallery = [...manifest.gallery, ...(previous.gallery || []).filter(item => !ids.has(key(item)))];
-  await writeText("assets/archive.json", JSON.stringify({ updated: new Date().toISOString(), rows, gallery }, null, 2));
+  const { render, archive } = globalThis.__csi;
+  const previous = archive.parseArchiveJson(await readText("assets/archive.json"));
+  const { rows, gallery, files } = archive.mergeManifests(previous, manifest);
+  await writeText("assets/archive.json", JSON.stringify({ updated: new Date().toISOString(), rows, gallery, files }, null, 2));
   const link = row => ["chats", row.folder, row.md || row.html || row.first || "conversation.json"].map(encodeURIComponent).join("/");
   await writeText("index.md", render.toIndexMarkdown(rows, { t, link }));
   const withHtml = rows.filter(row => row.html);
+  const hasGallery = gallery.length > 0 || files.length > 0;
   if (withHtml.length) {
-    const brand = rows.some(row => row.source) ? t("panelTitle") : undefined; // mixed sources
-    await writeText("index.html", render.toHtmlIndex(withHtml.length, { t, lang: uiLang, brand }));
+    const sources = new Set(rows.map(row => archive.normalizeSite(row)));
+    const brand = sources.size > 1 ? t("panelTitle") : (rows.find(row => row.source)?.source || undefined);
+    await writeText("index.html", render.toHtmlIndex(withHtml.length, { t, lang: uiLang, brand, hasGallery }));
     await writeText("assets/chats.js", render.chatsData(withHtml.map(render.archiveRow)));
   }
-  if (gallery.length) await writeText("gallery.html", render.toGalleryHtml(gallery, { t, lang: uiLang, multi: withHtml.length > 0 }));
+  if (hasGallery) await writeText("gallery.html", render.toGalleryHtml(gallery, { t, lang: uiLang, multi: withHtml.length > 0, files }));
 }
 
 chrome.runtime.onConnect.addListener(port => {
@@ -171,7 +169,7 @@ chrome.runtime.onConnect.addListener(port => {
     if (message.type === "begin") {
       if (!folderHandle || await folderHandle.queryPermission({ mode: "readwrite" }) !== "granted") throw new Error(t("errNoFolder"));
     } else if (message.type === "chunk") {
-      if (!/^[^/][\s\S]*$/.test(message.name) || message.name.split("/").some(part => part === ".." || part === "." || !part)) throw new Error(t("errFolder"));
+      if (!globalThis.__csi.archive.safeLocalPath(message.name)) throw new Error(t("errFolder"));
       if (message.first) writable = await (await fileAt(message.name)).createWritable();
       await writable.write(fromBase64(message.data));
       if (message.last) { await writable.close(); writable = null; }

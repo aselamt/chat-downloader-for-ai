@@ -1426,5 +1426,349 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(e2.defaultPrevented, true);
   });
 
+  console.log("P3 offline archive, search, filters, tags, gallery, links, theme & security");
+  const archive = require(path.join(root, "src/archive.js"));
+  const vm = require("vm");
+
+  function makeArchiveHarness({ chats = [], lang = "en", rootPath = "", current = "", hasGallery = false, storageData = {} } = {}) {
+    const store = new Map(Object.entries(storageData));
+    const listeners = new Map();
+    const makeNode = (tag, attrs = {}) => {
+      const node = {
+        tagName: tag.toUpperCase(),
+        type: "",
+        value: "",
+        checked: false,
+        textContent: "",
+        title: "",
+        className: "",
+        href: "",
+        download: "",
+        placeholder: "",
+        maxLength: 0,
+        dataset: { ...attrs.dataset },
+        style: {},
+        children: [],
+        parentNode: null,
+        attrs: { ...attrs },
+        get options() { return this.children.filter(c => c.tagName === "OPTION"); },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] ?? null; },
+        addEventListener(ev, fn) { (listeners.get(ev) || listeners.set(ev, []).get(ev)).push(fn); },
+        append(...kids) {
+          for (const k of kids) {
+            if (typeof k === "string") {
+              this.children.push({ tagName: "#TEXT", textContent: k, children: [], attrs: {} });
+            } else if (k) {
+              k.parentNode = this;
+              this.children.push(k);
+            }
+          }
+        },
+        after(nodeToInsert) {
+          if (!this.parentNode) return;
+          const idx = this.parentNode.children.indexOf(this);
+          if (idx >= 0) { nodeToInsert.parentNode = this.parentNode; this.parentNode.children.splice(idx + 1, 0, nodeToInsert); }
+        },
+        replaceChildren(...kids) {
+          this.children = [];
+          this.append(...kids);
+        },
+        add(opt) { this.children.push(opt); },
+        querySelector(sel) {
+          if (sel === ".active") return this.findAll(n => String(n.className).split(/\s+/).includes("active"))[0] || null;
+          return null;
+        },
+        findAll(pred) {
+          const out = [];
+          const walk = n => {
+            if (pred(n)) out.push(n);
+            for (const c of n.children || []) walk(c);
+          };
+          walk(this);
+          return out;
+        },
+        scrollIntoView() {},
+        get childElementCount() { return this.children.filter(c => c.tagName !== "#TEXT").length; }
+      };
+      return node;
+    };
+    const metaScheme = makeNode("meta", { name: "color-scheme", content: "light dark" });
+    metaScheme.content = "light dark";
+    const documentElement = { lang, dataset: {} };
+    const aside = makeNode("aside");
+    const searchWrap = makeNode("div");
+    const q = makeNode("input");
+    q.type = "search";
+    searchWrap.append(q);
+    const nav = makeNode("nav", { dataset: { multi: "1", root: rootPath, current, ...(hasGallery ? { gallery: "1" } : {}), empty: "No matches" } });
+    aside.append(searchWrap, nav);
+    const document = {
+      documentElement,
+      getElementById: id => id === "chat-list" ? nav : id === "q" ? q : null,
+      querySelector: sel => sel === 'meta[name="color-scheme"]' ? metaScheme : null,
+      createElement: tag => makeNode(tag),
+      addEventListener() {}
+    };
+    const Option = function (text, value) {
+      const o = makeNode("option");
+      o.textContent = text;
+      o.value = value ?? text;
+      return o;
+    };
+    const localStorage = {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => { store.set(k, String(v)); },
+      removeItem: k => { store.delete(k); }
+    };
+    const windowObj = {
+      CSI_CHATS: chats,
+      addEventListener(ev, fn) { (listeners.get("win:" + ev) || listeners.set("win:" + ev, []).get("win:" + ev)).push(fn); }
+    };
+    const html = render.toHtmlIndex(chats.length, { t, lang, hasGallery });
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+    assert.ok(scripts.length >= 1, "exported HTML contains inline archive script");
+    const code = scripts.at(-1)[1];
+    const sandbox = {
+      window: windowObj, document, Option, localStorage, navigator: {},
+      setTimeout, clearTimeout, console, JSON, Array, Object, Set, Map, String, Number, Boolean, Date, RegExp, Error, decodeURIComponent, encodeURIComponent,
+      fetch: () => { throw new Error("network request forbidden offline"); }
+    };
+    vm.runInNewContext(code, sandbox);
+    const controls = aside.findAll(n => n.tagName === "DETAILS")[0];
+    const findControl = labelText => {
+      const lbl = controls.findAll(n => n.tagName === "LABEL").find(l => l.children.some(c => c.textContent === labelText));
+      return lbl?.children.find(c => c.tagName === "INPUT" || c.tagName === "SELECT");
+    };
+    const trigger = (el, prop) => { if (typeof el[prop] === "function") el[prop]({ target: el, preventDefault() {} }); };
+    const emitStorage = key => { for (const fn of listeners.get("win:storage") || []) fn({ key }); };
+    const rows = () => nav.findAll(n => n.className === "result");
+    const links = () => rows().map(r => r.children.find(c => c.tagName === "A"));
+    return {
+      store, nav, aside, q, controls, metaScheme, documentElement, findControl, trigger, emitStorage, rows, links, html,
+      resetBtn: controls.findAll(n => n.tagName === "BUTTON")[0],
+      galleryLink: aside.findAll(n => n.tagName === "A" && n.href === (rootPath + "gallery.html"))[0]
+    };
+  }
+
+  const sampleChats = [
+    { id: "c1", t: "Alpha Chat", d: "2026-01-10", h: "chats/cg-1/conversation.html", site: "ChatGPT", models: ["gpt-4o"], text: "quantum entanglement explained", code: "const answer = 42;\nconsole.log(answer);", tags: "physics, study", files: ["chats/cg-1/attachments/001-notes.txt"] },
+    { id: "c2", t: "Beta Notes", d: "2026-02-15", h: "chats/cl-2/conversation.html", site: "Claude", models: ["claude-3-7"], text: "sourdough starter recipe", code: "", tags: "cooking" },
+    { id: "c3", t: "Gamma Script", d: "", h: "chats/gm-3/conversation.html", site: "ChatGPT", models: ["o3-mini"], code: "def fib(n):\n  return n if n < 2 else fib(n-1)+fib(n-2)", tags: "" }
+  ];
+
+  await test("P3.1: offline search matches across all message texts without undefined artifacts", () => {
+    const h = makeArchiveHarness({ chats: sampleChats });
+    assert.strictEqual(h.links().length, 3);
+    h.q.value = "entanglement";
+    h.trigger(h.q, "oninput");
+    assert.deepStrictEqual(h.links().map(a => a.textContent), ["Alpha Chat"]);
+    h.q.value = "undefined";
+    h.trigger(h.q, "oninput");
+    assert.strictEqual(h.links().length, 0, "missing c.text must not stringify to 'undefined'");
+  });
+
+  await test("P3.2: code-only search inspects code snippets separately from message prose", () => {
+    const h = makeArchiveHarness({ chats: sampleChats });
+    const codeBox = h.findControl("Code");
+    codeBox.checked = true;
+    h.trigger(h.controls, "onchange");
+    assert.deepStrictEqual(h.links().map(a => a.textContent), ["Alpha Chat", "Gamma Script"], "chats without code are excluded");
+    h.q.value = "entanglement";
+    h.trigger(h.q, "oninput");
+    assert.strictEqual(h.links().length, 0, "prose text does not match in code-only mode");
+    h.q.value = "def fib";
+    h.trigger(h.q, "oninput");
+    assert.deepStrictEqual(h.links().map(a => a.textContent), ["Gamma Script"]);
+  });
+
+  await test("P3.3: date, platform and model filters combine accurately and reset cleanly", () => {
+    const h = makeArchiveHarness({ chats: sampleChats });
+    const site = h.findControl("Site");
+    const model = h.findControl("Model");
+    const from = h.findControl("From");
+    const to = h.findControl("Until");
+    site.value = "ChatGPT";
+    h.trigger(h.controls, "onchange");
+    assert.deepStrictEqual(h.links().map(a => a.textContent), ["Alpha Chat", "Gamma Script"]);
+    to.value = "2026-01-31";
+    h.trigger(h.controls, "onchange");
+    assert.deepStrictEqual(h.links().map(a => a.textContent), ["Alpha Chat"], "empty date must not pass Until filter");
+    from.value = "2026-01-01";
+    model.value = "gpt-4o";
+    h.trigger(h.controls, "onchange");
+    assert.deepStrictEqual(h.links().map(a => a.textContent), ["Alpha Chat"]);
+    model.value = "claude-3-7";
+    h.trigger(h.controls, "onchange");
+    assert.strictEqual(h.links().length, 0);
+    h.q.value = "nomatch";
+    h.resetBtn.onclick();
+    assert.strictEqual(h.q.value, "");
+    assert.strictEqual(site.value, "");
+    assert.strictEqual(model.value, "");
+    assert.strictEqual(from.value, "");
+    assert.strictEqual(to.value, "");
+    assert.strictEqual(h.links().length, 3);
+  });
+
+  await test("P3.4: favorites persist across archive reload", () => {
+    const shared = {};
+    const h1 = makeArchiveHarness({ chats: sampleChats, storageData: shared });
+    const star = h1.rows()[1].children.find(c => c.tagName === "BUTTON");
+    assert.strictEqual(star.getAttribute("aria-pressed"), "false");
+    star.onclick();
+    const favBox1 = h1.findControl("Favorites");
+    favBox1.checked = true;
+    h1.trigger(h1.controls, "onchange");
+    assert.deepStrictEqual(h1.links().map(a => a.textContent), ["Beta Notes"]);
+    const h2 = makeArchiveHarness({ chats: sampleChats, storageData: Object.fromEntries(h1.store) });
+    const favBox2 = h2.findControl("Favorites");
+    favBox2.checked = true;
+    h2.trigger(h2.controls, "onchange");
+    assert.deepStrictEqual(h2.links().map(a => a.textContent), ["Beta Notes"]);
+  });
+
+  await test("P3.5: tags support add, remove, filter, search integration and persistence", () => {
+    const h1 = makeArchiveHarness({ chats: sampleChats });
+    const tagBtn = h1.rows()[1].children.find(c => c.className === "tag-toggle");
+    tagBtn.onclick();
+    const tagForm = h1.nav.findAll(n => n.className === "tag-form")[0];
+    const tagInput = tagForm.children.find(c => c.tagName === "INPUT");
+    tagInput.value = "Urgent";
+    tagForm.onsubmit({ preventDefault() {} });
+    // Filter by newly added tag
+    const tagFilter = h1.findControl("Tag");
+    tagFilter.value = "Urgent";
+    h1.trigger(h1.controls, "onchange");
+    assert.deepStrictEqual(h1.links().map(a => a.textContent), ["Beta Notes"]);
+    // Search matches newly added tag
+    tagFilter.value = "";
+    h1.q.value = "urgent";
+    h1.trigger(h1.q, "oninput");
+    assert.deepStrictEqual(h1.links().map(a => a.textContent), ["Beta Notes"]);
+    // Remove export-time tag from Alpha Chat
+    h1.q.value = "";
+    h1.trigger(h1.q, "oninput");
+    const rmStudy = h1.nav.findAll(n => n.tagName === "BUTTON" && n.getAttribute("aria-label") === "Remove tag study")[0];
+    rmStudy.onclick();
+    // Reload with persisted storage
+    const h2 = makeArchiveHarness({ chats: sampleChats, storageData: Object.fromEntries(h1.store) });
+    const tf2 = h2.findControl("Tag");
+    assert.ok(tf2.options.some(o => o.value === "Urgent"), "added tag persists");
+    assert.ok(!tf2.options.some(o => o.value === "study"), "removed export-time tag stays removed");
+  });
+
+  await test("P3.6: image and file gallery opens local links and blocks unsafe paths", () => {
+    const html = render.toGalleryHtml(
+      [
+        { src: "chats/cg-1/attachments/001-img.png", conversation: "Alpha", href: "chats/cg-1/conversation.html", day: "2026-01-10" },
+        { src: "javascript:alert(1)", conversation: "Evil", href: "chats/cg-1/conversation.html", day: "2026-01-10" }
+      ],
+      {
+        t, lang: "en", multi: true,
+        files: [
+          { src: "chats/cg-1/attachments/002-spec.pdf", name: "002-spec.pdf", conversation: "Alpha", href: "chats/cg-1/conversation.html", day: "2026-01-10" },
+          { src: "../outside.txt", name: "outside.txt", conversation: "Bad", href: "chats/cg-1/conversation.html" }
+        ]
+      }
+    );
+    assert.ok(html.includes('src="chats/cg-1/attachments/001-img.png"'));
+    assert.ok(html.includes('href="chats/cg-1/attachments/002-spec.pdf"'));
+    assert.ok(html.includes("1 images · 1 files"));
+    assert.ok(!html.includes("javascript:alert(1)") && !html.includes("outside.txt"));
+    const h = makeArchiveHarness({ chats: sampleChats, rootPath: "../../", hasGallery: true });
+    assert.strictEqual(h.galleryLink.href, "../../gallery.html");
+  });
+
+  await test("P3.7: cross-chat and source links are accurate and safe", () => {
+    const chats = [
+      ...sampleChats,
+      { id: "bad", t: "Traversal", d: "2026-01-01", h: "../secret.html", site: "ChatGPT", text: "x", files: ["../../etc/passwd", "chats/cg-1/code/001.js"] }
+    ];
+    const h = makeArchiveHarness({ chats, rootPath: "../../", current: "chats/cg-1/conversation.html" });
+    const alpha = h.links().find(a => a.textContent === "Alpha Chat");
+    assert.strictEqual(alpha.href, "../../chats/cg-1/conversation.html");
+    assert.strictEqual(alpha.getAttribute("aria-current"), "page");
+    const bad = h.links().find(a => a.textContent === "Traversal");
+    assert.strictEqual(bad.href, "", "unsafe cross-chat path must not become a link");
+    const fileLinks = h.nav.findAll(n => n.tagName === "A" && n.download === "").map(a => a.href);
+    assert.ok(fileLinks.includes("../../chats/cg-1/code/001.js"));
+    assert.ok(!fileLinks.some(href => href.includes("passwd")));
+    const doc = {
+      id: "x", title: "S", url: "https://chatgpt.com/c/x", source: "ChatGPT", tag: "chatgpt", created: "", updated: "", model: "", leftover: [],
+      messages: [{ id: "m1", role: "assistant", label: "Bot", time: "", model: "", blocks: [
+        { type: "sources", items: [{ url: "https://safe.example/doc", title: "Safe" }, { url: "javascript:alert(1)", title: "Evil" }] },
+        { type: "files", items: [{ label: "bad.txt", href: "../evil.txt" }, { label: "ok.txt", href: "attachments/ok.txt" }] }
+      ] }]
+    };
+    const page = render.toHtml(doc, { t, lang: "en" });
+    assert.ok(page.includes('href="https://chatgpt.com/c/x"') && page.includes('href="https://safe.example/doc"'));
+    assert.ok(page.includes('href="attachments/ok.txt"'));
+    assert.ok(!page.includes("javascript:alert(1)") && !page.includes("../evil.txt"));
+  });
+
+  await test("P3.8: light and dark theme selection persists and syncs", () => {
+    const h1 = makeArchiveHarness({ chats: sampleChats });
+    const theme1 = h1.findControl("Theme");
+    assert.strictEqual(h1.metaScheme.content, "light dark");
+    theme1.value = "Dark";
+    h1.trigger(theme1, "onchange");
+    assert.strictEqual(h1.documentElement.dataset.theme, "Dark");
+    assert.strictEqual(h1.metaScheme.content, "dark");
+    const h2 = makeArchiveHarness({ chats: sampleChats, storageData: Object.fromEntries(h1.store) });
+    assert.strictEqual(h2.documentElement.dataset.theme, "Dark");
+    assert.strictEqual(h2.metaScheme.content, "dark");
+    const theme2 = h2.findControl("Theme");
+    theme2.value = "";
+    h2.trigger(theme2, "onchange");
+    assert.strictEqual(h2.store.has("csi:theme"), false, "returning to System clears stored override");
+    assert.strictEqual(h2.metaScheme.content, "light dark");
+  });
+
+  await test("P3.9: unified local archive merges platforms and incremental updates without ID collisions", () => {
+    const prev = {
+      rows: [
+        { id: "same-1", site: "chatgpt", source: "ChatGPT", title: "CG v1", day: "2026-01-01", folder: "chatgpt-same-1", html: "conversation.html", search: { files: ["chats/chatgpt-same-1/attachments/a.txt"] } },
+        { id: "same-1", site: "claude", source: "Claude", title: "Claude v1", day: "2026-01-02", folder: "claude-same-1", html: "conversation.html", search: { files: ["chats/claude-same-1/code/001.js"] } }
+      ],
+      gallery: [
+        { id: "same-1", site: "chatgpt", src: "chats/chatgpt-same-1/attachments/old.png", conversation: "CG v1", day: "2026-01-01" },
+        { id: "same-1", site: "claude", src: "chats/claude-same-1/attachments/cl.png", conversation: "Claude v1", day: "2026-01-02" }
+      ]
+    };
+    const incoming = {
+      rows: [
+        { id: "same-1", site: "chatgpt", source: "ChatGPT", title: "CG v2", day: "2026-01-05", folder: "chatgpt-same-1", html: "conversation.html", search: { files: ["chats/chatgpt-same-1/attachments/b.txt"] } },
+        { id: "ai-9", site: "google-ai-mode", source: "AI Mode", title: "AI Mode chat", day: "2026-01-04", folder: "google-ai-mode-ai-9", html: "conversation.html" }
+      ],
+      gallery: [
+        { id: "same-1", site: "chatgpt", src: "chats/chatgpt-same-1/attachments/new.png", conversation: "CG v2", day: "2026-01-05" }
+      ]
+    };
+    const merged = archive.mergeManifests(prev, incoming);
+    assert.strictEqual(merged.rows.length, 3, "same ID across platforms must not collide");
+    assert.strictEqual(merged.rows.find(r => r.site === "chatgpt").title, "CG v2");
+    assert.strictEqual(merged.rows.find(r => r.site === "claude").title, "Claude v1");
+    assert.strictEqual(merged.rows.find(r => r.site === "google-ai-mode").title, "AI Mode chat");
+    assert.deepStrictEqual(merged.gallery.map(g => g.src).sort(), ["chats/chatgpt-same-1/attachments/new.png", "chats/claude-same-1/attachments/cl.png"]);
+    assert.deepStrictEqual(merged.files.map(f => f.src).sort(), ["chats/chatgpt-same-1/attachments/b.txt", "chats/claude-same-1/code/001.js"]);
+    assert.deepStrictEqual(archive.parseArchiveJson("{bad json"), { rows: [], gallery: [], files: [] });
+  });
+
+  await test("P3.10: untrusted text and paths do not execute code and archive enforces offline CSP", () => {
+    for (const bad of ["../x", "a/../b", "/etc/passwd", "a\\b", "javascript:alert(1)", "file:///etc/passwd", "%2e%2e/x", "a\0b", "", "a//b", "./x"]) {
+      assert.strictEqual(archive.safeLocalPath(bad), false, `expected unsafe: ${bad}`);
+      assert.strictEqual(render.safeLocalPath(bad), false, `expected unsafe: ${bad}`);
+    }
+    assert.strictEqual(archive.safeLocalPath("chats/cg-1/attachments/001-note.txt"), true);
+    const xssTitle = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+    const h = makeArchiveHarness({ chats: [{ id: "x", t: xssTitle, d: "2026-01-01", h: "chats/x/conversation.html", site: "ChatGPT", text: "safe", tags: "<b>tag</b>" }] });
+    assert.strictEqual(h.links()[0].textContent, xssTitle);
+    assert.ok(h.html.includes("default-src 'none'"));
+    assert.ok(!render.browseArchive && !h.html.includes("innerHTML"));
+    assert.strictEqual(archive.isSafeUrl("javascript:alert(1)"), false);
+    assert.strictEqual(archive.isSafeUrl("https://example.com"), true);
+  });
+
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);
 })();

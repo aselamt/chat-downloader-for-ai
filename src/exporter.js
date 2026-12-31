@@ -536,12 +536,20 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       async function writePart(final) {
         const linkFormat = downloadFormats.find(format => format === "md" || format === "html") || downloadFormats[0];
         const link = row => ["chats", row.folder, linkFormat === "md" ? row.md : linkFormat === "html" ? row.html : row.first || (linkFormat ? `conversation.${linkFormat}` : "")].filter(Boolean).map(encodeURIComponent).join("/");
+        const files = index.flatMap(row => (row.search?.files || []).filter(render.safeLocalPath).map(file => ({
+          src: file,
+          name: file.split("/").pop(),
+          conversation: row.title,
+          href: row.html ? `chats/${row.folder}/${row.html}` : row.md ? `chats/${row.folder}/${row.md}` : "",
+          day: row.day
+        })));
+        const hasGallery = opts.gallery || (downloadFormats.includes("html") && (gallery.length > 0 || files.length > 0));
         entries.push({ name: "index.md", data: encoder.encode(render.toIndexMarkdown(index, { t, link })) });
         if (downloadFormats.includes("html")) {
-          entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang, brand: siteName || undefined })) });
+          entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang, brand: siteName || undefined, hasGallery })) });
           entries.push({ name: "assets/chats.js", data: encoder.encode(render.chatsData(index.map(render.archiveRow))) });
         }
-        if (opts.gallery) entries.push({ name: "gallery.html", data: encoder.encode(render.toGalleryHtml(gallery, { t, lang: ctx.lang, multi: downloadFormats.includes("html") })) });
+        if (hasGallery) entries.push({ name: "gallery.html", data: encoder.encode(render.toGalleryHtml(gallery, { t, lang: ctx.lang, multi: downloadFormats.includes("html"), files })) });
         entries.push({ name: "download-report.json", data: encoder.encode(JSON.stringify({ exported_at: new Date().toISOString(), options: bulkOpts, total: conversations.length + skipped, exported: index.length, unchanged_skipped: skipped, failures }, null, 2)) });
         entries.push({ name: "README.txt", data: encoder.encode(readme) });
         update(t("statusZipping"), 0);

@@ -1,0 +1,97 @@
+// Pure archive helpers: safe local path validation, URL checking, collision-free keys, and manifest merging.
+// Shared by the side panel (folder archive writer) and Node tests.
+(() => {
+  const ns = globalThis.__csi ||= {};
+
+  function safeLocalPath(raw) {
+    if (typeof raw !== "string" || !raw) return false;
+    if (/[\x00-\x1f\x7f\\]/.test(raw)) return false;
+    if (raw.startsWith("/") || raw.includes(":")) return false;
+    let decoded;
+    try { decoded = decodeURIComponent(raw); } catch { return false; }
+    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("/") || decoded.includes(":")) return false;
+    const parts = raw.split("/");
+    const decodedParts = decoded.split("/");
+    const bad = seg => !seg || seg === "." || seg === "..";
+    return !parts.some(bad) && !decodedParts.some(bad);
+  }
+
+  const isSafeUrl = url => typeof url === "string" && /^https?:\/\//i.test(url);
+
+  function normalizeSite(item) {
+    const raw = item?.site || item?.source || "chatgpt";
+    const s = String(raw).trim().toLowerCase();
+    if (!s || s === "chatgpt") return "chatgpt";
+    if (s === "ai mode" || s === "google-ai-mode" || s === "google ai mode") return "google-ai-mode";
+    return s.replace(/\s+/g, "-");
+  }
+
+  function rowKey(item) {
+    return JSON.stringify([normalizeSite(item), String(item?.id ?? "")]);
+  }
+
+  function parseArchiveJson(text) {
+    if (!text || typeof text !== "string") return { rows: [], gallery: [], files: [] };
+    try {
+      const data = JSON.parse(text);
+      return {
+        rows: Array.isArray(data?.rows) ? data.rows : [],
+        gallery: Array.isArray(data?.gallery) ? data.gallery : [],
+        files: Array.isArray(data?.files) ? data.files : []
+      };
+    } catch {
+      return { rows: [], gallery: [], files: [] };
+    }
+  }
+
+  function collectFiles(rows) {
+    const out = [];
+    const seen = new Set();
+    for (const row of rows) {
+      const list = Array.isArray(row?.search?.files) ? row.search.files : Array.isArray(row?.files) ? row.files : [];
+      const href = row?.html ? `chats/${row.folder}/${row.html}` : row?.md ? `chats/${row.folder}/${row.md}` : "";
+      for (const file of list) {
+        if (!safeLocalPath(file) || seen.has(file)) continue;
+        seen.add(file);
+        out.push({
+          src: file,
+          name: file.split("/").pop(),
+          conversation: row?.title || "",
+          href: safeLocalPath(href) ? href : "",
+          day: row?.day || "",
+          site: normalizeSite(row),
+          id: row?.id || ""
+        });
+      }
+    }
+    return out;
+  }
+
+  function mergeManifests(previous, incoming) {
+    const prev = {
+      rows: Array.isArray(previous?.rows) ? previous.rows : [],
+      gallery: Array.isArray(previous?.gallery) ? previous.gallery : [],
+      files: Array.isArray(previous?.files) ? previous.files : []
+    };
+    const next = {
+      rows: Array.isArray(incoming?.rows) ? incoming.rows : [],
+      gallery: Array.isArray(incoming?.gallery) ? incoming.gallery : [],
+      files: Array.isArray(incoming?.files) ? incoming.files : []
+    };
+    const ids = new Set(next.rows.map(rowKey));
+    const rows = [...next.rows, ...prev.rows.filter(row => !ids.has(rowKey(row)))]
+      .sort((a, b) => String(b.day || "").localeCompare(String(a.day || "")));
+    const gallery = [...next.gallery, ...prev.gallery.filter(item => !ids.has(rowKey(item)))]
+      .filter(item => safeLocalPath(item?.src));
+    const filesFromRows = collectFiles(rows);
+    const seenFiles = new Set(filesFromRows.map(f => f.src));
+    const extraFiles = [...next.files, ...prev.files.filter(item => !ids.has(rowKey(item)))]
+      .filter(item => safeLocalPath(item?.src) && !seenFiles.has(item.src));
+    const files = [...filesFromRows, ...extraFiles];
+    return { rows, gallery, files };
+  }
+
+  const api = { safeLocalPath, isSafeUrl, normalizeSite, rowKey, parseArchiveJson, collectFiles, mergeManifests };
+  ns.archive = api;
+  if (typeof module !== "undefined") module.exports = api;
+})();
