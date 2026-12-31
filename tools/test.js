@@ -1758,17 +1758,28 @@ print("ok")`, ...paths]).toString().trim();
     assert.deepStrictEqual(merged.gallery.map(g => g.src).sort(), ["chats/chatgpt-same-1/attachments/new.png", "chats/claude-same-1/attachments/cl.png"]);
     assert.deepStrictEqual(merged.files.map(f => f.src).sort(), ["chats/chatgpt-same-1/attachments/b.txt", "chats/claude-same-1/code/001.js"]);
 
-    // Missing file returns empty; corrupt/empty/invalid JSON must throw loudly instead of wiping archive.
+    // Missing file returns empty; corrupt/empty/unrelated/invalid JSON must throw loudly instead of wiping archive.
     assert.deepStrictEqual(archive.parseArchiveJson(null), { rows: [], gallery: [], files: [] });
     assert.deepStrictEqual(archive.parseArchiveJson(undefined), { rows: [], gallery: [], files: [] });
+    // Previous real archive format (updated, rows, gallery; without files) stays supported.
+    const legacy = archive.parseArchiveJson(JSON.stringify({ updated: "2026-01-01T00:00:00Z", rows: prev.rows, gallery: prev.gallery }));
+    assert.strictEqual(legacy.rows.length, 2);
+    assert.strictEqual(legacy.gallery.length, 2);
+    assert.deepStrictEqual(legacy.files, []);
     assert.throws(() => archive.parseArchiveJson("{bad json"), /Corrupt archive index JSON/);
     assert.throws(() => archive.parseArchiveJson("   "), /Corrupt archive index JSON/);
     assert.throws(() => archive.parseArchiveJson("[]"), /expected object/);
+    assert.throws(() => archive.parseArchiveJson("{}"), /rows must be an array/);
+    assert.throws(() => archive.parseArchiveJson('{"unrelated":true}'), /rows must be an array/);
     assert.throws(() => archive.parseArchiveJson('{"rows":"not-an-array"}'), /rows must be an array/);
-    assert.throws(() => archive.parseArchiveJson('{"gallery":{}}'), /gallery must be an array/);
-    assert.throws(() => archive.parseArchiveJson('{"files":123}'), /files must be an array/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":[null]}'), /invalid row entry/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":[{}]}'), /invalid row entry/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":[],"gallery":{}}'), /gallery must be an array/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":[],"gallery":["bad"]}'), /invalid gallery entry/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":[],"files":123}'), /files must be an array/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":[],"files":[{}]}'), /invalid file entry/);
 
-    // Verify sidepanel.js write-flow preserves existing index on read error, corrupt JSON, or invalid structure.
+    // Verify sidepanel.js write-flow preserves existing index on read error, corrupt JSON, unrelated JSON, or invalid structure.
     const spSrc = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
     const readTextMatch = spSrc.match(/async function readText\(path\)\s*\{[\s\S]*?\n\}/);
     const writeIdxMatch = spSrc.match(/async function writeArchiveIndex\(manifest\)\s*\{[\s\S]*?\n\}/);
@@ -1823,9 +1834,23 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(corrupt.writes.length, 0, "corrupt JSON must not overwrite archive");
     assert.strictEqual(corrupt.disk.get("assets/archive.json"), "{corrupt");
 
+    const unrelated = await runWriteFlow({ initialFiles: { "assets/archive.json": '{"unrelated":true}' } });
+    assert.ok(unrelated.caught && /rows must be an array/.test(unrelated.caught.message));
+    assert.strictEqual(unrelated.writes.length, 0, "unrelated JSON must not overwrite archive");
+    assert.strictEqual(unrelated.disk.get("assets/archive.json"), '{"unrelated":true}');
+
+    const emptyObj = await runWriteFlow({ initialFiles: { "assets/archive.json": "{}" } });
+    assert.ok(emptyObj.caught && /rows must be an array/.test(emptyObj.caught.message));
+    assert.strictEqual(emptyObj.writes.length, 0, "empty object JSON must not overwrite archive");
+    assert.strictEqual(emptyObj.disk.get("assets/archive.json"), "{}");
+
     const badStruct = await runWriteFlow({ initialFiles: { "assets/archive.json": '{"rows":42}' } });
     assert.ok(badStruct.caught && /rows must be an array/.test(badStruct.caught.message));
     assert.strictEqual(badStruct.writes.length, 0, "invalid structure must not overwrite archive");
+
+    const badRow = await runWriteFlow({ initialFiles: { "assets/archive.json": '{"rows":[{}]}' } });
+    assert.ok(badRow.caught && /invalid row entry/.test(badRow.caught.message));
+    assert.strictEqual(badRow.writes.length, 0, "invalid row must not overwrite archive");
   });
 
   await test("P3.10: untrusted text and paths do not execute code and archive enforces offline CSP", () => {

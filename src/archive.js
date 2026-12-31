@@ -43,11 +43,34 @@
     if (!data || typeof data !== "object" || Array.isArray(data)) {
       throw new Error("Invalid archive index: expected object");
     }
-    if (data.rows !== undefined && !Array.isArray(data.rows)) throw new Error("Invalid archive index: rows must be an array");
-    if (data.gallery !== undefined && !Array.isArray(data.gallery)) throw new Error("Invalid archive index: gallery must be an array");
-    if (data.files !== undefined && !Array.isArray(data.files)) throw new Error("Invalid archive index: files must be an array");
+    if (!Array.isArray(data.rows)) {
+      throw new Error("Invalid archive index: rows must be an array");
+    }
+    const isPlainObj = item => Boolean(item && typeof item === "object" && !Array.isArray(item));
+    for (const row of data.rows) {
+      const validId = (typeof row?.id === "string" && row.id.length > 0) || typeof row?.id === "number";
+      if (!isPlainObj(row) || !validId) {
+        throw new Error("Invalid archive index: invalid row entry");
+      }
+    }
+    if (data.gallery !== undefined) {
+      if (!Array.isArray(data.gallery)) throw new Error("Invalid archive index: gallery must be an array");
+      for (const item of data.gallery) {
+        if (!isPlainObj(item) || typeof item.src !== "string") {
+          throw new Error("Invalid archive index: invalid gallery entry");
+        }
+      }
+    }
+    if (data.files !== undefined) {
+      if (!Array.isArray(data.files)) throw new Error("Invalid archive index: files must be an array");
+      for (const item of data.files) {
+        if (!isPlainObj(item) || typeof item.src !== "string") {
+          throw new Error("Invalid archive index: invalid file entry");
+        }
+      }
+    }
     return {
-      rows: data.rows || [],
+      rows: data.rows,
       gallery: data.gallery || [],
       files: data.files || []
     };
