@@ -400,8 +400,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         const zipFile = await zipWithProgress(entries);
         if (!options.encrypted) return offerFile(zipFile, name, markdown);
         const blob = await globalThis.__csi.formats.crypt(new Uint8Array(await zipFile.arrayBuffer()), options.password);
-        const safeBase = core.clean(name.replace(/\.zip$/i, ""), "archive");
-        offerFile(blob, `${safeBase}-${crypto.randomUUID().slice(0, 8)}.csi`);
+        const part = String(name || "").match(/(-part-\d{3})\.zip$/i)?.[1] || "";
+        offerFile(blob, `archive-${crypto.randomUUID().slice(0, 8)}${part}.csi`);
       }
       const downloadFormats = opts.formats.filter(format => format !== "pdf");
       const folder = opts.saveMode === "folder";

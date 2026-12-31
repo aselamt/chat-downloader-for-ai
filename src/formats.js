@@ -5,7 +5,10 @@
   const mask = value => String(value)
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
     .replace(/\b(?:sk-|ghp_|github_pat_|AIza|AKIA|xox[baprs]-)[\w-]{10,}/g, "[key]")
-    .replace(/\b(?:Bearer\s+|(?:api[_ -]?key|password|passwd|pwd|secret|token|authorization)\s*[:=]\s*["']?)[\w./+=-]{6,}/gi, "[secret]")
+    .replace(/(["'](?:(?:proxy-)?authorization|x-api-key|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|api[_ -]?key|apikey|password|passwd|pwd|secret|token)["']\s*:\s*)(["'])(?:(?:Bearer|Basic|Token)\s+)?(?:\\.|[^"'\\\r\n])+\2/gi, "$1$2[secret]$2")
+    .replace(/\b(?:(?:proxy-)?authorization|x-api-key)\s*[:=]\s*["']?(?:(?:Bearer|Basic|Digest|Token)\s+)?[^\s"',;}\]]{4,}["']?/gi, "[secret]")
+    .replace(/\b(?:Bearer|Basic)\s+[\w./+=:-]{6,}/gi, "[secret]")
+    .replace(/\b(?:(?:access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|api[_ -]?key|apikey|password|passwd|pwd|secret|token)\s*[:=]\s*["']?)[\w./+=-]{6,}["']?/gi, "[secret]")
     .replace(/(?<!\w)\+?\d(?:[ ().-]*\d){9,14}(?!\w)/g, "[phone]");
   function redact(value) {
     if (typeof value === "string") return mask(value);

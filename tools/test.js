@@ -2057,19 +2057,49 @@ print("ok")`, ...paths]).toString().trim();
   });
 
   await test("P4.7: Masking hides sensitive samples across formats, tags, titles and reports with visible scope limits", async () => {
+    // Regression checks for Authorization Bearer/Basic headers and quoted JSON token fields.
+    assert.strictEqual(formats.mask("Authorization: Bearer sample_demo_value_12345"), "[secret]");
+    assert.strictEqual(formats.mask("Authorization: Basic dXNlcjpwYXNzMTIz"), "[secret]");
+    assert.strictEqual(formats.mask("Proxy-Authorization: Bearer proxy_tok_987654"), "[secret]");
+    assert.strictEqual(formats.mask("X-Api-Key: hdr_key_123456"), "[secret]");
+    assert.strictEqual(formats.mask("Bearer standalone_tok_12345"), "[secret]");
+    assert.strictEqual(formats.mask("Basic dXNlcjpzZWNyZXQ="), "[secret]");
+    const jsonSample = JSON.stringify({
+      authorization: "Bearer sample_demo_value_12345",
+      access_token: "tok_access_12345",
+      refresh_token: "tok_refresh_67890",
+      id_token: "tok_id_54321",
+      api_key: "json_apikey_98765",
+      password: "pw1",
+      secret: "json_secret_11111"
+    });
+    const maskedJson = formats.mask(jsonSample);
+    const parsedMasked = JSON.parse(maskedJson);
+    for (const key of Object.keys(parsedMasked)) {
+      assert.strictEqual(parsedMasked[key], "[secret]", `JSON field ${key} must be fully masked`);
+    }
+    assert.strictEqual(formats.mask(maskedJson), maskedJson, "masking quoted JSON is idempotent");
+
+    const conv = makeP4Conv();
+    conv.mapping.m2.message.content.parts[0] += `\nAuthorization: Bearer sample_demo_value_12345\nAuthorization: Basic dXNlcjpwYXNzMTIz\n${jsonSample}`;
     const { impl } = makeFetch();
     const { ctx } = makeCtx(impl);
     const res = await core.exportConversation({
       id: "p4-mask", ctx,
       opts: { formats: ["md", "html", "txt", "json", "csv", "jsonl", "epub", "notion", "prompts", "code"], obsidian: true, mask: true, attachments: true, gallery: true, tags: "secret@example.com, team", textMode: "1", steps: false },
-      conversation: makeP4Conv()
+      conversation: conv
     });
     assert.ok(!res.title.includes("alice@example.com") && !res.title.includes("sk-1234567890abcdef"), "title masked");
     assert.strictEqual(res.doc.url, "", "URL cleared when masked");
     assert.strictEqual(res.report.options.mask, true);
     assert.ok(res.report.mask_scope && /pattern masking/i.test(res.report.mask_scope), "report records scope limits");
     assert.strictEqual(res.report.attachments.length, 0, "attachments disabled when masked");
-    const leaks = ["alice@example.com", "bob@test.org", "secret@example.com", "sk-1234567890abcdef", "+90 555 123 45 67", "supersecretvalue", "abcdefghij.klmnop"];
+    const leaks = [
+      "alice@example.com", "bob@test.org", "secret@example.com", "sk-1234567890abcdef",
+      "+90 555 123 45 67", "supersecretvalue", "abcdefghij.klmnop",
+      "sample_demo_value_12345", "dXNlcjpwYXNzMTIz", "tok_access_12345",
+      "tok_refresh_67890", "tok_id_54321", "json_apikey_98765", "json_secret_11111"
+    ];
     for (const entry of res.entries) {
       const content = entry.name.endsWith(".epub")
         ? parseZipEntries(entry.data).map(i => i.text).join("\n")
@@ -2113,6 +2143,44 @@ print("ok")`, ...paths]).toString().trim();
     assert.ok(!spSrc.includes('"password"'), "password not in SETTING_FIELDS");
     const mgrSrc = fs.readFileSync(path.join(root, "src/manager.js"), "utf8");
     assert.ok(mgrSrc.includes("delete copy.password"), "manager deletes password before saving");
+
+    // Verify actual exporter.js offerArchive uses neutral random filename without leaking title/custom name, preserving part numbers
+    const expSrc = fs.readFileSync(path.join(root, "src/exporter.js"), "utf8");
+    const offerMatch = expSrc.match(/async function offerArchive\(entries, name, markdown\)\s*\{[\s\S]*?\n      \}/);
+    assert.ok(offerMatch, "offerArchive found in src/exporter.js");
+    const runOfferArchive = async ({ encrypted, archiveName, markdown = "# Secret Title" }) => {
+      const offered = [];
+      const ctx = {
+        options: { encrypted, password },
+        zipWithProgress: entries => zip.createZip(entries),
+        offerFile: (blob, filename, md) => offered.push({ blob, filename, md }),
+        __csi: { formats },
+        crypto: globalThis.crypto,
+        Uint8Array
+      };
+      vm.runInNewContext(`${offerMatch[0]}\nglobalThis.run = offerArchive;`, ctx);
+      const entries = [{ name: "note.txt", data: new TextEncoder().encode("inside-secret-payload") }];
+      await ctx.run(entries, archiveName, markdown);
+      return offered[0];
+    };
+    const encSingle = await runOfferArchive({ encrypted: true, archiveName: "Secret Project Title-12345678.zip" });
+    assert.match(encSingle.filename, /^archive-[0-9a-f]{8}\.csi$/, "neutral random single .csi filename");
+    for (const leak of ["Secret", "Project", "Title", "12345678"]) {
+      assert.ok(!encSingle.filename.includes(leak), `outer .csi filename leaked "${leak}"`);
+    }
+    assert.strictEqual(encSingle.md, undefined, "no plaintext markdown passed to offerFile when encrypted");
+    const encSingleBytes = new Uint8Array(await encSingle.blob.arrayBuffer());
+    const recoveredZip = await formats.crypt(encSingleBytes, password, true);
+    const recoveredItems = parseZipEntries(new Uint8Array(await recoveredZip.arrayBuffer()));
+    assert.strictEqual(recoveredItems[0].text, "inside-secret-payload", "encrypted offerArchive output decrypts to original ZIP");
+
+    const encPart = await runOfferArchive({ encrypted: true, archiveName: "chatgpt-chats-2026-12-31-part-002.zip" });
+    assert.match(encPart.filename, /^archive-[0-9a-f]{8}-part-002\.csi$/, "neutral random multi-part .csi preserves part number");
+    assert.ok(!encPart.filename.includes("chatgpt") && !encPart.filename.includes("chats"), "multi-part .csi does not leak site/prefix");
+
+    const plainSingle = await runOfferArchive({ encrypted: false, archiveName: "My Chat.zip", markdown: "# Hello" });
+    assert.strictEqual(plainSingle.filename, "My Chat.zip", "unencrypted archive keeps requested filename");
+    assert.strictEqual(plainSingle.md, "# Hello", "unencrypted archive passes markdown for copy button");
   });
 
   await test("P4.10: Unsupported encryption/save options are explicitly rejected", () => {
