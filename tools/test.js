@@ -2740,5 +2740,117 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(bulk.readVisibleCandidateDom({ querySelectorAll: () => [] }, "https://copilot.microsoft.com/chats/1"), null);
   });
 
+  await test("P5-post: End-to-end candidate permission, wrong origin/path, real bytes, masking, encryption & unique IDs", async () => {
+    const html = fs.readFileSync(path.join(root, "sidepanel.html"), "utf8");
+    for (const k of ["copilot", "aistudio", "poe", "huggingchat", "openrouter", "kimi"]) {
+      assert.ok(html.includes(`<option value="${k}">`), `UI option for ${k}`);
+    }
+    assert.ok(html.includes('id="candidate-site"') && html.includes('id="candidate-export"'));
+    const sp = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    assert.ok(sp.includes("exportCandidateConversation") && sp.includes("chrome.permissions") && sp.includes("chrome.scripting"));
+    const exp = fs.readFileSync(path.join(root, "src/exporter.js"), "utf8");
+    assert.ok(exp.includes("candidateHosts") && exp.includes("copilot.microsoft.com"));
+
+    // Mock executeScript that actually executes the passed func inside a simulated tab context
+    const makeScripting = (href, nodes) => {
+      const calls = [];
+      return {
+        calls,
+        executeScript: async ({ target, files, func, args }) => {
+          calls.push({ target, files, hasFunc: Boolean(func) });
+          if (files) return [{ result: true }];
+          const prevLoc = globalThis.location;
+          const prevDoc = globalThis.document;
+          const prevBulk = globalThis.__csi?.bulk;
+          globalThis.location = { href };
+          globalThis.document = { title: "Demo Chat", querySelectorAll: () => nodes };
+          globalThis.__csi = { ...(globalThis.__csi || {}), bulk };
+          try {
+            return [{ result: func(...(args || [])) }];
+          } finally {
+            globalThis.location = prevLoc;
+            globalThis.document = prevDoc;
+            if (prevBulk) globalThis.__csi.bulk = prevBulk;
+          }
+        }
+      };
+    };
+
+    const nodes = [
+      { matches: s => s.includes("data-message-role=\"user\""), innerText: "Hello HC", textContent: "Hello HC" },
+      { matches: s => s.includes("data-message-role=\"assistant\""), innerText: "Hi alice@example.com!", textContent: "Hi alice@example.com!" }
+    ];
+
+    // 1) Unsupported options rejected BEFORE permission request or injection
+    let permCalls = 0;
+    const sc0 = makeScripting("https://huggingface.co/chat/c1", nodes);
+    await assert.rejects(() => bulk.exportCandidateConversation({
+      key: "huggingchat", tabId: 5, options: { saveMode: "folder", formats: ["md"] },
+      permissionsApi: { request: async () => { permCalls++; return true; } },
+      scriptingApi: sc0, core, zip, formats, t
+    }), /Folder/i);
+    assert.strictEqual(permCalls, 0);
+    assert.strictEqual(sc0.calls.length, 0);
+
+    // 2) Denied permission never injects
+    const requested = [];
+    const scDenied = makeScripting("https://huggingface.co/chat/c1", nodes);
+    await assert.rejects(() => bulk.exportCandidateConversation({
+      key: "huggingchat", tabId: 5, options: { saveMode: "zip", formats: ["md"] },
+      permissionsApi: { request: async arg => { requested.push(arg); return false; } },
+      scriptingApi: scDenied, core, zip, formats, t
+    }), /Permission denied/i);
+    assert.deepStrictEqual(requested, [{ origins: ["https://huggingface.co/chat/*"] }]);
+    assert.strictEqual(scDenied.calls.length, 0);
+
+    // 3) Wrong path (huggingface.co/models) and wrong origin (evil.example) rejected during injection
+    await assert.rejects(() => bulk.exportCandidateConversation({
+      key: "huggingchat", tabId: 5, options: { saveMode: "zip", formats: ["md"] },
+      permissionsApi: { request: async () => true },
+      scriptingApi: makeScripting("https://huggingface.co/models", nodes),
+      core, zip, formats, t
+    }), /does not match/i);
+    await assert.rejects(() => bulk.exportCandidateConversation({
+      key: "huggingchat", tabId: 5, options: { saveMode: "zip", formats: ["md"] },
+      permissionsApi: { request: async () => true },
+      scriptingApi: makeScripting("https://evil.example/chat/1", nodes),
+      core, zip, formats, t
+    }), /does not match/i);
+
+    // 4) Granted permission + valid page exports real bytes (plain + masked + encrypted)
+    const plain = await bulk.exportCandidateConversation({
+      key: "huggingchat", tabId: 5,
+      options: { saveMode: "zip", formats: ["md"], mask: true, fileName: "hc-alice@example.com" },
+      permissionsApi: { request: async () => true },
+      scriptingApi: makeScripting("https://huggingface.co/chat/c1", nodes),
+      core, zip, formats, t
+    });
+    const plainText = await plain.blob.text();
+    assert.ok(plainText.includes("Hello HC") && !plainText.includes("alice@example.com"));
+    assert.ok(!plain.filename.includes("alice@example.com"));
+
+    const pw = "strong-test-password-9876";
+    const enc = await bulk.exportCandidateConversation({
+      key: "huggingchat", tabId: 5,
+      options: { saveMode: "zip", formats: ["md"], encrypted: true, fileName: "SecretName" },
+      password: pw,
+      permissionsApi: { request: async () => true },
+      scriptingApi: makeScripting("https://huggingface.co/chat/c1", nodes),
+      core, zip, formats, t
+    });
+    assert.match(enc.filename, /^archive-[0-9a-f]{8}\.csi$/);
+    const decrypted = await formats.crypt(new Uint8Array(await enc.blob.arrayBuffer()), pw, true);
+    assert.ok(decrypted.size > 0);
+
+    // 5) Two different chats on the same candidate site have distinct conversation_id values
+    const copilotNodes = [
+      { matches: s => s.includes("user-message"), innerText: "Question A", textContent: "Question A" },
+      { matches: s => s.includes("ai-message"), innerText: "Answer A", textContent: "Answer A" }
+    ];
+    const c1 = bulk.readVisibleCandidateDom({ title: "Chat 1", querySelectorAll: () => copilotNodes }, "https://copilot.microsoft.com/chats/1");
+    const c2 = bulk.readVisibleCandidateDom({ title: "Chat 2", querySelectorAll: () => copilotNodes }, "https://copilot.microsoft.com/chats/2");
+    assert.notStrictEqual(c1.conversation_id, c2.conversation_id, "same-site chats must not share a static -dom ID");
+  });
+
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);
 })();

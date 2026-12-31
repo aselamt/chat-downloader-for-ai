@@ -518,6 +518,32 @@ $("#import-json")?.addEventListener("click", async () => {
     setStatus(error.message, true);
   }
 });
+$("#candidate-export")?.addEventListener("click", async () => {
+  try {
+    const key = $("#candidate-site")?.value || "";
+    const { blob, filename } = await globalThis.__csi.bulk.exportCandidateConversation({
+      key,
+      tabId: tab?.id,
+      options: currentOptions(),
+      password: $("#password")?.value || "",
+      permissionsApi: chrome.permissions,
+      scriptingApi: chrome.scripting,
+      core: globalThis.__csi.core,
+      zip: globalThis.__csi.zip,
+      formats: globalThis.__csi.formats,
+      t,
+      uiLang
+    });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    setStatus(t("statusDoneFile"));
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+});
 $("#reset-backup").addEventListener("click", () => {
   backupState = {};
   chrome.storage.local.set({ backupState }).catch(() => {});

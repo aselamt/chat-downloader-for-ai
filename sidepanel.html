@@ -177,6 +177,17 @@
           <button type="button" class="small" id="unlock" data-tool="Decrypt ZIP|ZIP şifresini çöz"></button>
           <label class="field"><span data-tool="Import local JSON (AI Studio / OpenRouter)|Yerel JSON içe aktar (AI Studio / OpenRouter)"></span><input type="file" accept=".json,application/json" id="local-json"></label>
           <button type="button" class="small" id="import-json" data-tool="Convert & download locally|Yerelde dönüştür ve indir"></button>
+          <label class="field"><span data-tool="Optional site capture (asks permission only for selected site)|İsteğe bağlı site yakalama (yalnız seçili site için izin ister)"></span>
+            <select id="candidate-site">
+              <option value="copilot">Microsoft Copilot</option>
+              <option value="aistudio">Google AI Studio</option>
+              <option value="poe">Poe</option>
+              <option value="huggingchat">HuggingChat (/chat)</option>
+              <option value="openrouter">OpenRouter Chat (/chat)</option>
+              <option value="kimi">Kimi</option>
+            </select>
+          </label>
+          <button type="button" class="small" id="candidate-export" data-tool="Grant & export open chat|İzin ver ve açık sohbeti indir"></button>
           <label class="field"><span data-tool="Profile name|Profil adı"></span><input id="profile" maxlength="50" list="profiles"></label>
           <datalist id="profiles"></datalist>
           <div class="bar">

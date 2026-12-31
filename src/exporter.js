@@ -199,7 +199,8 @@
       .map(item => ({ id: item.id, title: String(item.title || ""), update_time: String(item.update_time || "") }));
     const known = options?.known && typeof options.known === "object" ? options.known : null;
     if (!opts.formats.length && !opts.gallery) return { started: false, error: t("errNoFormat") };
-    const hosts = transcript ? ["www.google.com", "antigravity.google.com", "gemini.google.com"] : ["chatgpt.com"];
+    const candidateHosts = ["copilot.microsoft.com", "aistudio.google.com", "poe.com", "huggingface.co", "openrouter.ai", "kimi.moonshot.cn", "kimi.com", "www.kimi.com"];
+    const hosts = transcript ? ["www.google.com", "antigravity.google.com", "gemini.google.com", ...candidateHosts] : ["chatgpt.com"];
     if (!provider && !hosts.includes(location.hostname)) return { started: false, error: t("errWrongSite") };
     if (transcript && opts.messageIds && !opts.messageIds.some(id => Object.hasOwn(transcript.mapping, id))) return { started: false, error: t("errNoMessages") };
     const page = provider ? { chat: globalThis.__csi.providers.chatId(location.href), share: null } : pageInfo();

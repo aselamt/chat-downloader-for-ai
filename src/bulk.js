@@ -241,6 +241,30 @@
     kimi: { user: '[class*="segment-user"]', assistant: '[class*="segment-assistant"]' }
   };
 
+  function stableHash(text) {
+    let a = 0x811c9dc5, b = 0x01000193;
+    const s = String(text || "");
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193) >>> 0;
+      b = Math.imul(b ^ c, 0x85ebca6b) >>> 0;
+    }
+    return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+  }
+
+  function candidateOrigins(candidate) {
+    return candidate.origins.map(origin => candidate.pathPrefix ? `${origin}${candidate.pathPrefix}/*` : `${origin}/*`);
+  }
+
+  async function requestCandidatePermissionByKey(key, permissionsApi) {
+    const candidate = CANDIDATES[key];
+    if (!candidate) return { granted: false, reason: "unknown_candidate" };
+    const origins = candidateOrigins(candidate);
+    if (!permissionsApi?.request) return { granted: false, reason: "permissions_api_unavailable", origins };
+    const granted = await permissionsApi.request({ origins });
+    return { granted: Boolean(granted), origins, candidate: candidate.key };
+  }
+
   function readVisibleCandidateDom(doc, href) {
     const candidate = matchCandidateUrl(href);
     if (!candidate || !doc?.querySelectorAll) return null;
@@ -257,8 +281,9 @@
     }
     if (!messages.length) return null;
     const { mapping, current_node } = linearMapping(messages);
+    const idHash = stableHash(`${href}\n${messages.slice(0, 2).map(m => m.text.slice(0, 200)).join("\n")}`);
     return {
-      conversation_id: `${candidate.key}-dom`,
+      conversation_id: `${candidate.key}-${idHash}`,
       title: String(doc.title || candidate.name).trim(),
       mapping,
       current_node,
@@ -266,31 +291,18 @@
     };
   }
 
-  function parseLocalImport(data, fallbackName = "Imported Chat") {
-    if (data && typeof data === "object") {
-      if (Array.isArray(data?.chunkedPrompt?.chunks)) {
-        return parseAiStudioJson(data, { title: data.title || fallbackName });
-      }
-      if (Array.isArray(data?.messages)) {
-        return parseOpenRouterExport({ ...data, title: data.title || fallbackName });
-      }
-    }
-    throw new Error("Unsupported JSON format. Expected Google AI Studio (chunkedPrompt.chunks) or OpenRouter (messages).");
-  }
-
-  // Shared local JSON import/export pipeline (used by sidepanel.js and tested directly in Node).
-  async function exportLocalJson({ fileText, fileName = "import.json", options = {}, password = "", core, zip, formats, t = k => k, uiLang = "en" }) {
+  function validateExportOptions(options = {}, password = "", t = k => k, uiLang = "en") {
     const tr = uiLang.startsWith("tr");
     if (options.saveMode === "folder") {
       throw new Error(tr
-        ? "Yerel JSON içe aktarmada klasör modu desteklenmez; ZIP/tek dosya modunu seç."
-        : "Folder save mode is not supported for local JSON import; choose ZIP/single file mode.");
+        ? "Bu akışta klasör modu desteklenmez; ZIP/tek dosya modunu seç."
+        : "Folder save mode is not supported for this flow; choose ZIP/single file mode.");
     }
     const rawFormats = Array.isArray(options.formats) ? options.formats : [];
     if (rawFormats.includes("pdf")) {
       throw new Error(tr
-        ? "Yerel JSON içe aktarmada PDF yazdırma desteklenmez; PDF seçimini kaldır."
-        : "PDF print is not supported for local JSON import; uncheck PDF.");
+        ? "Bu akışta PDF yazdırma desteklenmez; PDF seçimini kaldır."
+        : "PDF print is not supported for this flow; uncheck PDF.");
     }
     if (!rawFormats.length) throw new Error(t("errNoFormat"));
     const encrypted = Boolean(options.encrypted);
@@ -299,8 +311,12 @@
         ? "Şifreleme için en az 12 karakterli parola gerekir."
         : "Encryption requires a password of at least 12 characters.");
     }
-    const data = JSON.parse(fileText);
-    const conversation = parseLocalImport(data, String(fileName).replace(/\.json$/i, "") || "Imported Chat");
+    return { rawFormats, encrypted };
+  }
+
+  async function packageConversation({ conversation, options = {}, password = "", core, zip, formats, t = k => k, uiLang = "en" }) {
+    const tr = uiLang.startsWith("tr");
+    const { rawFormats, encrypted } = validateExportOptions(options, password, t, uiLang);
     const maskedName = options.mask && formats?.mask ? formats.mask(String(options.fileName || "")) : String(options.fileName || "");
     const safeTags = options.mask && formats?.mask ? formats.mask(String(options.tags || "")) : String(options.tags || "");
     const result = await core.exportConversation({
@@ -323,16 +339,79 @@
       const zipBlob = await zip.createZip(result.entries);
       const cipherBlob = await formats.crypt(new Uint8Array(await zipBlob.arrayBuffer()), password);
       const neutralId = globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID().slice(0, 8) : "00000000";
-      return { blob: cipherBlob, filename: `archive-${neutralId}.csi`, encrypted: true, entries: result.entries };
+      return { blob: cipherBlob, filename: `archive-${neutralId}.csi`, encrypted: true, entries: result.entries, conversation };
     }
     if (result.entries.length === 1 && !isMultiFileExtra) {
       const entry = result.entries[0];
       const extMatch = String(entry.name || "").match(/(\.[a-z0-9]+)$/i);
       const ext = extMatch ? extMatch[1] : `.${rawFormats[0]}`;
-      return { blob: new Blob([entry.data], { type: "application/octet-stream" }), filename: `${base}${ext}`, encrypted: false, entries: result.entries };
+      return { blob: new Blob([entry.data], { type: "application/octet-stream" }), filename: `${base}${ext}`, encrypted: false, entries: result.entries, conversation };
     }
     const zipBlob = await zip.createZip(result.entries);
-    return { blob: zipBlob, filename: `${base}.zip`, encrypted: false, entries: result.entries };
+    return { blob: zipBlob, filename: `${base}.zip`, encrypted: false, entries: result.entries, conversation };
+  }
+
+  // End-to-end optional candidate capture: works even when tab.url is hidden before permission grant.
+  async function exportCandidateConversation({ key, tabId, options = {}, password = "", permissionsApi, scriptingApi, core, zip, formats, t = k => k, uiLang = "en" }) {
+    const tr = uiLang.startsWith("tr");
+    const candidate = CANDIDATES[key];
+    if (!candidate) throw new Error(tr ? "Geçersiz aday site seçimi." : "Invalid candidate site selection.");
+    validateExportOptions(options, password, t, uiLang);
+    if (tabId === undefined || tabId === null) throw new Error(t("errOpenChat"));
+    const perm = await requestCandidatePermissionByKey(key, permissionsApi);
+    if (!perm.granted) {
+      throw new Error(tr
+        ? `${candidate.name} için site izni verilmedi.`
+        : `Permission denied for ${candidate.name}.`);
+    }
+    await scriptingApi.executeScript({ target: { tabId }, files: ["src/bulk.js"] });
+    const [res] = await scriptingApi.executeScript({
+      target: { tabId },
+      func: expectedKey => {
+        const b = globalThis.__csi?.bulk;
+        if (!b) return { error: "missing_bulk" };
+        const matched = b.matchCandidateUrl(location.href);
+        if (!matched || matched.key !== expectedKey) {
+          return { error: "wrong_origin_or_path", actual: location.href };
+        }
+        const conversation = b.readVisibleCandidateDom(document, location.href);
+        if (!conversation) return { error: "no_visible_messages" };
+        return { conversation };
+      },
+      args: [key]
+    });
+    const payload = res?.result;
+    if (!payload || payload.error) {
+      if (payload?.error === "wrong_origin_or_path") {
+        throw new Error(tr
+          ? `Açık sekme seçili ${candidate.name} adresiyle eşleşmiyor.`
+          : `Active tab does not match the selected ${candidate.name} URL/path.`);
+      }
+      throw new Error(tr
+        ? `${candidate.name} sayfasında okunabilir sohbet mesajı bulunamadı.`
+        : `No readable chat messages found on the ${candidate.name} page.`);
+    }
+    return packageConversation({ conversation: payload.conversation, options, password, core, zip, formats, t, uiLang });
+  }
+
+  function parseLocalImport(data, fallbackName = "Imported Chat") {
+    if (data && typeof data === "object") {
+      if (Array.isArray(data?.chunkedPrompt?.chunks)) {
+        return parseAiStudioJson(data, { title: data.title || fallbackName });
+      }
+      if (Array.isArray(data?.messages)) {
+        return parseOpenRouterExport({ ...data, title: data.title || fallbackName });
+      }
+    }
+    throw new Error("Unsupported JSON format. Expected Google AI Studio (chunkedPrompt.chunks) or OpenRouter (messages).");
+  }
+
+  // Shared local JSON import/export pipeline (used by sidepanel.js and tested directly in Node).
+  async function exportLocalJson({ fileText, fileName = "import.json", options = {}, password = "", core, zip, formats, t = k => k, uiLang = "en" }) {
+    validateExportOptions(options, password, t, uiLang);
+    const data = JSON.parse(fileText);
+    const conversation = parseLocalImport(data, String(fileName).replace(/\.json$/i, "") || "Imported Chat");
+    return packageConversation({ conversation, options, password, core, zip, formats, t, uiLang });
   }
 
   // Creates a pre-registered waiter BEFORE startExport runs, preventing missed synchronous completions.
@@ -445,11 +524,17 @@
     SITE_BULK,
     CANDIDATES,
     CANDIDATE_DOM_SELECTORS,
+    stableHash,
+    candidateOrigins,
     matchCandidateUrl,
     hasHostPermission,
     canInjectActiveTab,
     requestCandidatePermission,
+    requestCandidatePermissionByKey,
     readVisibleCandidateDom,
+    validateExportOptions,
+    packageConversation,
+    exportCandidateConversation,
     parseAiStudioJson,
     parseOpenRouterExport,
     parseLocalImport,
