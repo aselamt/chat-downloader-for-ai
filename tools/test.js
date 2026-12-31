@@ -1661,19 +1661,20 @@ print("ok")`, ...paths]).toString().trim();
   await test("P3.6: image and file gallery opens local links and blocks unsafe paths", () => {
     const html = render.toGalleryHtml(
       [
-        { src: "chats/cg-1/attachments/001-img.png", conversation: "Alpha", href: "chats/cg-1/conversation.html", day: "2026-01-10" },
+        { src: "chats/100% complete/attachments/001-img.png", conversation: "Türkçe %50", href: "chats/100% complete/chat.html", day: "2026-01-10" },
         { src: "javascript:alert(1)", conversation: "Evil", href: "chats/cg-1/conversation.html", day: "2026-01-10" }
       ],
       {
         t, lang: "en", multi: true,
         files: [
-          { src: "chats/cg-1/attachments/002-spec.pdf", name: "002-spec.pdf", conversation: "Alpha", href: "chats/cg-1/conversation.html", day: "2026-01-10" },
+          { src: "chats/Türkçe %50 not/attachments/002-spec.pdf", name: "002-spec.pdf", conversation: "Alpha", href: "chats/Türkçe %50 not/conversation.html", day: "2026-01-10" },
           { src: "../outside.txt", name: "outside.txt", conversation: "Bad", href: "chats/cg-1/conversation.html" }
         ]
       }
     );
-    assert.ok(html.includes('src="chats/cg-1/attachments/001-img.png"'));
-    assert.ok(html.includes('href="chats/cg-1/attachments/002-spec.pdf"'));
+    assert.ok(html.includes('src="chats/100%25%20complete/attachments/001-img.png"'), "raw % must be accepted and encoded");
+    assert.ok(html.includes('href="chats/100%25%20complete/chat.html"'), "chat link with raw % must be encoded");
+    assert.ok(html.includes('href="chats/T%C3%BCrk%C3%A7e%20%2550%20not/attachments/002-spec.pdf"'), "Turkish filename with % must be accepted and encoded");
     assert.ok(html.includes("1 images · 1 files"));
     assert.ok(!html.includes("javascript:alert(1)") && !html.includes("outside.txt"));
     const h = makeArchiveHarness({ chats: sampleChats, rootPath: "../../", hasGallery: true });
@@ -1683,17 +1684,21 @@ print("ok")`, ...paths]).toString().trim();
   await test("P3.7: cross-chat and source links are accurate and safe", () => {
     const chats = [
       ...sampleChats,
-      { id: "bad", t: "Traversal", d: "2026-01-01", h: "../secret.html", site: "ChatGPT", text: "x", files: ["../../etc/passwd", "chats/cg-1/code/001.js"] }
+      { id: "pct", t: "100% Complete", d: "2026-01-03", h: "chats/100% complete/chat.html", site: "ChatGPT", text: "ok", files: ["chats/Türkçe %50 not/kod.js"] },
+      { id: "bad", t: "Traversal", d: "2026-01-01", h: "../secret.html", site: "ChatGPT", text: "x", files: ["../../etc/passwd", "chats/100%/%2e%2e/secret.js", "chats/cg-1/code/001.js"] }
     ];
     const h = makeArchiveHarness({ chats, rootPath: "../../", current: "chats/cg-1/conversation.html" });
     const alpha = h.links().find(a => a.textContent === "Alpha Chat");
     assert.strictEqual(alpha.href, "../../chats/cg-1/conversation.html");
     assert.strictEqual(alpha.getAttribute("aria-current"), "page");
+    const pct = h.links().find(a => a.textContent === "100% Complete");
+    assert.strictEqual(pct.href, "../../chats/100%25%20complete/chat.html");
     const bad = h.links().find(a => a.textContent === "Traversal");
     assert.strictEqual(bad.href, "", "unsafe cross-chat path must not become a link");
     const fileLinks = h.nav.findAll(n => n.tagName === "A" && n.download === "").map(a => a.href);
     assert.ok(fileLinks.includes("../../chats/cg-1/code/001.js"));
-    assert.ok(!fileLinks.some(href => href.includes("passwd")));
+    assert.ok(fileLinks.includes("../../chats/T%C3%BCrk%C3%A7e%20%2550%20not/kod.js"));
+    assert.ok(!fileLinks.some(href => href.includes("passwd") || href.includes("secret")));
     const doc = {
       id: "x", title: "S", url: "https://chatgpt.com/c/x", source: "ChatGPT", tag: "chatgpt", created: "", updated: "", model: "", leftover: [],
       messages: [{ id: "m1", role: "assistant", label: "Bot", time: "", model: "", blocks: [
@@ -1725,7 +1730,7 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(h2.metaScheme.content, "light dark");
   });
 
-  await test("P3.9: unified local archive merges platforms and incremental updates without ID collisions", () => {
+  await test("P3.9: unified local archive merges platforms and incremental updates without ID collisions", async () => {
     const prev = {
       rows: [
         { id: "same-1", site: "chatgpt", source: "ChatGPT", title: "CG v1", day: "2026-01-01", folder: "chatgpt-same-1", html: "conversation.html", search: { files: ["chats/chatgpt-same-1/attachments/a.txt"] } },
@@ -1752,15 +1757,86 @@ print("ok")`, ...paths]).toString().trim();
     assert.strictEqual(merged.rows.find(r => r.site === "google-ai-mode").title, "AI Mode chat");
     assert.deepStrictEqual(merged.gallery.map(g => g.src).sort(), ["chats/chatgpt-same-1/attachments/new.png", "chats/claude-same-1/attachments/cl.png"]);
     assert.deepStrictEqual(merged.files.map(f => f.src).sort(), ["chats/chatgpt-same-1/attachments/b.txt", "chats/claude-same-1/code/001.js"]);
-    assert.deepStrictEqual(archive.parseArchiveJson("{bad json"), { rows: [], gallery: [], files: [] });
+
+    // Missing file returns empty; corrupt/empty/invalid JSON must throw loudly instead of wiping archive.
+    assert.deepStrictEqual(archive.parseArchiveJson(null), { rows: [], gallery: [], files: [] });
+    assert.deepStrictEqual(archive.parseArchiveJson(undefined), { rows: [], gallery: [], files: [] });
+    assert.throws(() => archive.parseArchiveJson("{bad json"), /Corrupt archive index JSON/);
+    assert.throws(() => archive.parseArchiveJson("   "), /Corrupt archive index JSON/);
+    assert.throws(() => archive.parseArchiveJson("[]"), /expected object/);
+    assert.throws(() => archive.parseArchiveJson('{"rows":"not-an-array"}'), /rows must be an array/);
+    assert.throws(() => archive.parseArchiveJson('{"gallery":{}}'), /gallery must be an array/);
+    assert.throws(() => archive.parseArchiveJson('{"files":123}'), /files must be an array/);
+
+    // Verify sidepanel.js write-flow preserves existing index on read error, corrupt JSON, or invalid structure.
+    const spSrc = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    const readTextMatch = spSrc.match(/async function readText\(path\)\s*\{[\s\S]*?\n\}/);
+    const writeIdxMatch = spSrc.match(/async function writeArchiveIndex\(manifest\)\s*\{[\s\S]*?\n\}/);
+    assert.ok(readTextMatch && writeIdxMatch, "readText and writeArchiveIndex found in sidepanel.js");
+    const runWriteFlow = async ({ initialFiles = {}, readError = null } = {}) => {
+      const disk = new Map(Object.entries(initialFiles));
+      const writes = [];
+      const fileAt = async (filePath, create = true) => {
+        if (readError && !create && filePath === "assets/archive.json") throw readError;
+        if (!create && !disk.has(filePath)) {
+          const err = new Error("missing");
+          err.name = "NotFoundError";
+          throw err;
+        }
+        return {
+          async getFile() { return { async text() { return disk.get(filePath); } }; },
+          async createWritable() {
+            return {
+              async write(data) { disk.set(filePath, data); writes.push(filePath); },
+              async close() {}
+            };
+          }
+        };
+      };
+      const ctx = {
+        __csi: { render, archive },
+        uiLang: "en",
+        t,
+        fileAt,
+        async writeText(p, text) {
+          const w = await (await fileAt(p, true)).createWritable();
+          await w.write(text);
+          await w.close();
+        }
+      };
+      vm.runInNewContext(`${readTextMatch[0]}\n${writeIdxMatch[0]}\nglobalThis.run = writeArchiveIndex;`, ctx);
+      let caught = null;
+      try { await ctx.run(incoming); } catch (err) { caught = err; }
+      return { disk, writes, caught };
+    };
+    const notFound = await runWriteFlow({ initialFiles: {} });
+    assert.strictEqual(notFound.caught, null, "NotFoundError creates a new index");
+    assert.ok(notFound.disk.has("assets/archive.json") && notFound.writes.length >= 3);
+
+    const permErr = Object.assign(new Error("permission denied"), { name: "NotReadableError" });
+    const failedRead = await runWriteFlow({ initialFiles: { "assets/archive.json": JSON.stringify(prev) }, readError: permErr });
+    assert.ok(failedRead.caught && failedRead.caught.name === "NotReadableError");
+    assert.strictEqual(failedRead.writes.length, 0, "read error must not overwrite archive");
+
+    const corrupt = await runWriteFlow({ initialFiles: { "assets/archive.json": "{corrupt" } });
+    assert.ok(corrupt.caught && /Corrupt archive index JSON/.test(corrupt.caught.message));
+    assert.strictEqual(corrupt.writes.length, 0, "corrupt JSON must not overwrite archive");
+    assert.strictEqual(corrupt.disk.get("assets/archive.json"), "{corrupt");
+
+    const badStruct = await runWriteFlow({ initialFiles: { "assets/archive.json": '{"rows":42}' } });
+    assert.ok(badStruct.caught && /rows must be an array/.test(badStruct.caught.message));
+    assert.strictEqual(badStruct.writes.length, 0, "invalid structure must not overwrite archive");
   });
 
   await test("P3.10: untrusted text and paths do not execute code and archive enforces offline CSP", () => {
-    for (const bad of ["../x", "a/../b", "/etc/passwd", "a\\b", "javascript:alert(1)", "file:///etc/passwd", "%2e%2e/x", "a\0b", "", "a//b", "./x"]) {
+    for (const bad of ["../x", "a/../b", "/etc/passwd", "a\\b", "javascript:alert(1)", "file:///etc/passwd", "%2e%2e/x", "chats/100%/%2e%2e/secret.html", "chats/a%2fb/x.html", "chats/a%00b/x.html", "chats/a%5cb/x.html", "chats/a%3ab/x.html", "chats/%2e/x.html", "a\0b", "", "a//b", "./x"]) {
       assert.strictEqual(archive.safeLocalPath(bad), false, `expected unsafe: ${bad}`);
       assert.strictEqual(render.safeLocalPath(bad), false, `expected unsafe: ${bad}`);
     }
-    assert.strictEqual(archive.safeLocalPath("chats/cg-1/attachments/001-note.txt"), true);
+    for (const good of ["chats/cg-1/attachments/001-note.txt", "chats/100% complete/chat.html", "chats/Türkçe %50 not/dosya.pdf", "chats/100%/code/001.js"]) {
+      assert.strictEqual(archive.safeLocalPath(good), true, `expected safe: ${good}`);
+      assert.strictEqual(render.safeLocalPath(good), true, `expected safe: ${good}`);
+    }
     const xssTitle = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
     const h = makeArchiveHarness({ chats: [{ id: "x", t: xssTitle, d: "2026-01-01", h: "chats/x/conversation.html", site: "ChatGPT", text: "safe", tags: "<b>tag</b>" }] });
     assert.strictEqual(h.links()[0].textContent, xssTitle);

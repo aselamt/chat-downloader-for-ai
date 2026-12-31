@@ -131,7 +131,14 @@ async function fileAt(path, create = true) {
 }
 
 async function readText(path) {
-  try { return await (await (await fileAt(path, false)).getFile()).text(); } catch { return null; }
+  let handle;
+  try {
+    handle = await fileAt(path, false);
+  } catch (error) {
+    if (error?.name === "NotFoundError") return null;
+    throw error;
+  }
+  return await (await handle.getFile()).text();
 }
 
 async function writeText(path, text) {

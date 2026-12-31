@@ -29,11 +29,15 @@
   const isUrl = url => typeof url === "string" && /^https?:\/\//i.test(url);
   const safeLocalPath = raw => {
     if (typeof raw !== "string" || !raw || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith("/") || raw.includes(":")) return false;
-    let decoded;
-    try { decoded = decodeURIComponent(raw); } catch { return false; }
-    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("/") || decoded.includes(":")) return false;
-    const bad = seg => !seg || seg === "." || seg === "..";
-    return !raw.split("/").some(bad) && !decoded.split("/").some(bad);
+    const decodeSafe = s => s.replace(/(?:%[0-9a-fA-F]{2})+/g, seq => {
+      try { return decodeURIComponent(seq); } catch { return seq; }
+    });
+    const bad = seg => {
+      if (!seg || seg === "." || seg === "..") return true;
+      const dec = decodeSafe(seg);
+      return !dec || dec === "." || dec === ".." || /[\x00-\x1f\x7f\\/:]/.test(dec);
+    };
+    return !raw.split("/").some(bad);
   };
 
   // Turns citation markers into footnote markers numbered across the document; remaining links become "Sources".
@@ -457,11 +461,15 @@ sup.fn a{font-size:.72em;text-decoration:none;padding:0 .3em;border-radius:6px;b
     const chats = window.CSI_CHATS || [], { root, current, gallery } = nav.dataset;
     const safePath = raw => {
       if (typeof raw !== "string" || !raw || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith("/") || raw.includes(":")) return false;
-      let decoded;
-      try { decoded = decodeURIComponent(raw); } catch { return false; }
-      if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("/") || decoded.includes(":")) return false;
-      const bad = seg => !seg || seg === "." || seg === "..";
-      return !raw.split("/").some(bad) && !decoded.split("/").some(bad);
+      const decodeSafe = s => s.replace(/(?:%[0-9a-fA-F]{2})+/g, seq => {
+        try { return decodeURIComponent(seq); } catch { return seq; }
+      });
+      const bad = seg => {
+        if (!seg || seg === "." || seg === "..") return true;
+        const dec = decodeSafe(seg);
+        return !dec || dec === "." || dec === ".." || /[\x00-\x1f\x7f\\/:]/.test(dec);
+      };
+      return !raw.split("/").some(bad);
     };
     const path = value => root + value.split("/").map(encodeURIComponent).join("/");
     const metaScheme = document.querySelector('meta[name="color-scheme"]');

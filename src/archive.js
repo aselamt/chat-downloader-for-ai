@@ -4,16 +4,16 @@
   const ns = globalThis.__csi ||= {};
 
   function safeLocalPath(raw) {
-    if (typeof raw !== "string" || !raw) return false;
-    if (/[\x00-\x1f\x7f\\]/.test(raw)) return false;
-    if (raw.startsWith("/") || raw.includes(":")) return false;
-    let decoded;
-    try { decoded = decodeURIComponent(raw); } catch { return false; }
-    if (/[\x00-\x1f\x7f\\]/.test(decoded) || decoded.startsWith("/") || decoded.includes(":")) return false;
-    const parts = raw.split("/");
-    const decodedParts = decoded.split("/");
-    const bad = seg => !seg || seg === "." || seg === "..";
-    return !parts.some(bad) && !decodedParts.some(bad);
+    if (typeof raw !== "string" || !raw || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith("/") || raw.includes(":")) return false;
+    const decodeSafe = s => s.replace(/(?:%[0-9a-fA-F]{2})+/g, seq => {
+      try { return decodeURIComponent(seq); } catch { return seq; }
+    });
+    const bad = seg => {
+      if (!seg || seg === "." || seg === "..") return true;
+      const dec = decodeSafe(seg);
+      return !dec || dec === "." || dec === ".." || /[\x00-\x1f\x7f\\/:]/.test(dec);
+    };
+    return !raw.split("/").some(bad);
   }
 
   const isSafeUrl = url => typeof url === "string" && /^https?:\/\//i.test(url);
@@ -31,17 +31,26 @@
   }
 
   function parseArchiveJson(text) {
-    if (!text || typeof text !== "string") return { rows: [], gallery: [], files: [] };
+    if (text === null || text === undefined) return { rows: [], gallery: [], files: [] };
+    if (typeof text !== "string") throw new Error("Invalid archive index: expected JSON text");
+    if (!text.trim()) throw new Error("Corrupt archive index JSON: empty file");
+    let data;
     try {
-      const data = JSON.parse(text);
-      return {
-        rows: Array.isArray(data?.rows) ? data.rows : [],
-        gallery: Array.isArray(data?.gallery) ? data.gallery : [],
-        files: Array.isArray(data?.files) ? data.files : []
-      };
-    } catch {
-      return { rows: [], gallery: [], files: [] };
+      data = JSON.parse(text);
+    } catch (error) {
+      throw new Error(`Corrupt archive index JSON: ${error.message}`);
     }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("Invalid archive index: expected object");
+    }
+    if (data.rows !== undefined && !Array.isArray(data.rows)) throw new Error("Invalid archive index: rows must be an array");
+    if (data.gallery !== undefined && !Array.isArray(data.gallery)) throw new Error("Invalid archive index: gallery must be an array");
+    if (data.files !== undefined && !Array.isArray(data.files)) throw new Error("Invalid archive index: files must be an array");
+    return {
+      rows: data.rows || [],
+      gallery: data.gallery || [],
+      files: data.files || []
+    };
   }
 
   function collectFiles(rows) {
