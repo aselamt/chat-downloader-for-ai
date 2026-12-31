@@ -197,6 +197,8 @@
     if (opts.scope === "choose" && !selection.length) return { started: false, error: t("errNoSelection") };
 
     globalThis.chatGPTExportRunning = true;
+    for (const url of globalThis.chatGPTExportDownloadUrls || []) URL.revokeObjectURL(url);
+    globalThis.chatGPTExportDownloadUrls = [];
     if (globalThis.chatGPTExportDownloadUrl) URL.revokeObjectURL(globalThis.chatGPTExportDownloadUrl);
     document.getElementById("chatgpt-export-status")?.remove();
 
@@ -254,10 +256,12 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
     cancel.className = "secondary";
     cancel.textContent = t("panelCancel");
     cancel.addEventListener("click", () => { cancel.disabled = true; controller.abort(); });
+    const downloadUrls = globalThis.chatGPTExportDownloadUrls;
     let downloadUrl;
     close.addEventListener("click", () => {
       host.remove();
-      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+      for (const url of downloadUrls) URL.revokeObjectURL(url);
+      downloadUrls.length = 0;
     });
     heading.append(title, close);
     panel.append(heading, status, progress, cancel);
@@ -275,9 +279,10 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       const anchor = document.createElement("a");
       anchor.className = "action";
       anchor.href = downloadUrl = URL.createObjectURL(blob);
+      downloadUrls.push(downloadUrl);
       globalThis.chatGPTExportDownloadUrl = downloadUrl;
       anchor.download = filename;
-      anchor.textContent = t("panelDownload");
+      anchor.textContent = downloadUrls.length > 1 || /-part-\d{3}\./.test(filename) ? `${t("panelDownload")} (${filename})` : t("panelDownload");
       panel.append(anchor);
       if (markdown !== undefined) {
         const copy = document.createElement("button");
@@ -361,7 +366,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       const ctx = { client, t, signal: controller.signal, lang: chrome.i18n.getUILanguage(), status: update,
         ...(provider ? { provider, env: globalThis.__csi.providers.pageEnv() } : {}) };
       const siteName = transcript?.source.name || provider?.name || "";
-      const siteTag = transcript?.source.tag || provider?.tag || provider?.key || "chatgpt";
+      const siteTag = core.clean(transcript?.source.tag || provider?.tag || provider?.key || "chatgpt", "chatgpt");
       // "Title - Site" → "Title"
       const pageTitle = () => document.title.replace(/^ChatGPT\s*[-–—|]\s*/i, "")
         .replace(/\s*[-–—|\\/]\s*(ChatGPT|Claude|DeepSeek|Grok|Qwen( Chat)?|Le Chat|Mistral( AI)?|Perplexity|X)\s*$/i, "").trim();
@@ -371,7 +376,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
         const zipFile = await zipWithProgress(entries);
         if (!options.encrypted) return offerFile(zipFile, name, markdown);
         const blob = await globalThis.__csi.formats.crypt(new Uint8Array(await zipFile.arrayBuffer()), options.password);
-        offerFile(blob, "archive-" + crypto.randomUUID() + ".csi");
+        const safeBase = core.clean(name.replace(/\.zip$/i, ""), "archive");
+        offerFile(blob, `${safeBase}-${crypto.randomUUID().slice(0, 8)}.csi`);
       }
       const downloadFormats = opts.formats.filter(format => format !== "pdf");
       const folder = opts.saveMode === "folder";
@@ -448,8 +454,8 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
           await writePart(final);
         }
         completed += index.length;
-        notify("running", doneMessage(), null, { checkpoint: exported, profile: options.profile });
-        entries.length = index.length = gallery.length = exported.length = 0;
+        notify("running", doneMessage(), null, { checkpoint: [...exported], failed: [...failedIds], sourceKey: options.sourceKey, profile: options.profile });
+        entries.length = index.length = gallery.length = exported.length = failures.length = 0;
         bytes = 0;
       }
       for (let i = 0; i < conversations.length; i++) {
@@ -509,7 +515,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       finish(doneMessage(), []);
       async function writePart(final) {
         const linkFormat = downloadFormats.find(format => format === "md" || format === "html") || downloadFormats[0];
-        const link = row => ["chats", row.folder, linkFormat === "md" ? row.md : linkFormat === "html" ? row.html : row.first || `conversation.${linkFormat}`].map(encodeURIComponent).join("/");
+        const link = row => ["chats", row.folder, linkFormat === "md" ? row.md : linkFormat === "html" ? row.html : row.first || (linkFormat ? `conversation.${linkFormat}` : "")].filter(Boolean).map(encodeURIComponent).join("/");
         entries.push({ name: "index.md", data: encoder.encode(render.toIndexMarkdown(index, { t, link })) });
         if (downloadFormats.includes("html")) {
           entries.push({ name: "index.html", data: encoder.encode(render.toHtmlIndex(index.length, { t, lang: ctx.lang, brand: siteName || undefined })) });
@@ -528,7 +534,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offs
       const aborted = controller.signal.aborted;
       const message = aborted ? t("statusCancelled") : `${t("statusFailed")}: ${error.message}`;
       update(message, 0);
-      notify(aborted ? "cancelled" : "error", message, 0);
+      notify(aborted ? "cancelled" : "error", message, 0, { failed: [...failedIds], sourceKey: options.sourceKey, profile: options.profile });
       status.style.color = aborted ? "" : "#d44";
     }).finally(() => {
       globalThis.chatGPTExportRunning = false;

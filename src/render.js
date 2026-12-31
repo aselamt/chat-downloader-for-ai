@@ -143,7 +143,7 @@
     const branch = [];
     const visited = new Set();
     let current = conversation.current_node;
-    while (current && conversation.mapping[current] && !visited.has(current)) {
+    while (current && Object.hasOwn(conversation.mapping, current) && !visited.has(current)) {
       visited.add(current);
       const node = conversation.mapping[current];
       if (node.message) branch.push(node.message);

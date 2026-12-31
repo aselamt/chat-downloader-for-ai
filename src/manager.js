@@ -68,6 +68,7 @@
       selected.clear();
       for (const c of conversations) if (ids.includes(c.id)) selected.add(c.id);
       renderList();
+      if (!selected.size) throw new Error(label("No matching job|Uygun işlem yok"));
     }
     form.elements.incremental.checked = !failedOnly;
     refresh();

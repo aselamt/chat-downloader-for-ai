@@ -660,5 +660,269 @@ print("ok")`, file]).toString();
     for (const m of js.matchAll(/\$\("#([\w-]+)"\)/g)) assert.ok(html.includes(`id="${m[1]}"`), `#${m[1]} missing from sidepanel.html`);
   });
 
+  console.log("P1 backup, recovery, completeness & split ZIP");
+  function makeExporterHarness({ chats = {}, list = [], folderErrorOn = null, onProgress = () => {}, onFolderWrite = () => {}, failFetch = new Set() } = {}) {
+    const vm = require("vm");
+    const offers = [];
+    const revoked = [];
+    const panelListeners = [];
+    const anchors = [];
+    const messages = [];
+    const folderFiles = [];
+    let blobSeq = 0;
+    const blobs = new Map();
+    const el = tag => {
+      const node = {
+        tag, style: {}, dataset: {}, attributes: {}, children: [], textContent: "", disabled: false, max: 1, value: 0,
+        setAttribute(k, v) { this.attributes[k] = v; },
+        removeAttribute() { this.value = undefined; },
+        append(...kids) { this.children.push(...kids); },
+        remove() {},
+        attachShadow() { return { append(...kids) { this.children = kids; } }; },
+        addEventListener(ev, fn) { (this._ev ||= {})[ev] = fn; },
+        click() { if (tag === "a") offers.push({ href: this.href, download: this.download, text: this.textContent, blob: blobs.get(this.href) }); }
+      };
+      if (tag === "a") anchors.push(node);
+      return node;
+    };
+    const jsonRes = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+    const sandbox = {
+      console, TextEncoder, TextDecoder, URL, URLSearchParams, Response, Blob, Uint8Array, DataView, ArrayBuffer,
+      CompressionStream, AbortController, AbortSignal, Map, Set, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Promise,
+      performance, crypto: require("crypto").webcrypto, setTimeout, clearTimeout, btoa: s => Buffer.from(s, "binary").toString("base64"),
+      atob: s => Buffer.from(s, "base64").toString("binary"),
+      __csi: { core, zip, render, docx, markdown, providers, formats: require(path.join(root, "src/formats.js")) },
+      location: { href: "https://chatgpt.com/", origin: "https://chatgpt.com", hostname: "chatgpt.com", pathname: "/" },
+      document: {
+        title: "ChatGPT",
+        body: el("body"),
+        getElementById: () => null,
+        createElement: el,
+        querySelectorAll: () => []
+      },
+      fetch: async href => {
+        const u = new URL(href, "https://chatgpt.com");
+        if (u.pathname === "/api/auth/session") return jsonRes({ accessToken: "TOKEN" });
+        if (u.pathname === "/backend-api/conversations") {
+          const archived = u.searchParams.get("is_archived") === "true";
+          return jsonRes({ items: archived ? [] : list, total: archived ? 0 : list.length });
+        }
+        if (u.pathname.startsWith("/backend-api/gizmos/")) return jsonRes({ items: [], cursor: null });
+        const convMatch = u.pathname.match(/^\/backend-api\/conversation\/([^/]+)$/);
+        if (convMatch) {
+          const id = decodeURIComponent(convMatch[1]);
+          if (failFetch.has(id)) return new Response("boom", { status: 404 });
+          return chats[id] ? jsonRes(chats[id]) : jsonRes({}, 404);
+        }
+        const fileMatch = u.pathname.match(/^\/backend-api\/files\/([^/]+)\/download$/);
+        if (fileMatch) {
+          const fid = fileMatch[1];
+          if (failFetch.has(fid)) return jsonRes({}, 404);
+          return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "application/octet-stream" } });
+        }
+        return new Response("", { status: 404 });
+      },
+      chrome: {
+        i18n: { getMessage: t, getUILanguage: () => "en" },
+        runtime: {
+          sendMessage: async msg => { messages.push(msg); onProgress(msg, { sendToPanel: m => panelListeners.forEach(fn => fn(m)) }); return { ok: true }; },
+          onMessage: { addListener: fn => panelListeners.push(fn), removeListener: fn => { const i = panelListeners.indexOf(fn); if (i >= 0) panelListeners.splice(i, 1); } },
+          connect: () => {
+            const msgListeners = [], discListeners = [];
+            return {
+              onMessage: { addListener: fn => msgListeners.push(fn) },
+              onDisconnect: { addListener: fn => discListeners.push(fn) },
+              postMessage(msg) {
+                queueMicrotask(() => {
+                  if (msg.type === "chunk" && msg.first) folderFiles.push(msg.name);
+                  if (msg.type === "chunk" && folderErrorOn && msg.name.includes(folderErrorOn)) {
+                    msgListeners.forEach(fn => fn({ type: "error", message: "disk full" }));
+                    return;
+                  }
+                  if (msg.type === "end") onFolderWrite(msg.manifest);
+                  msgListeners.forEach(fn => fn({ type: "ack" }));
+                });
+              },
+              disconnect() { discListeners.forEach(fn => fn()); }
+            };
+          }
+        }
+      }
+    };
+    sandbox.globalThis = sandbox;
+    sandbox.URL = class extends URL {};
+    sandbox.URL.createObjectURL = blob => { const u = `blob:mock/${++blobSeq}`; blobs.set(u, blob); return u; };
+    sandbox.URL.revokeObjectURL = u => revoked.push(u);
+    vm.runInNewContext(fs.readFileSync(path.join(root, "src/core.js"), "utf8"), sandbox, { filename: "src/core.js" });
+    vm.runInNewContext(fs.readFileSync(path.join(root, "src/exporter.js"), "utf8"), sandbox, { filename: "src/exporter.js" });
+    return {
+      sandbox, offers, revoked, anchors, messages, folderFiles,
+      sendToPanel: m => panelListeners.forEach(fn => fn(m)),
+      waitDone: () => new Promise(resolve => {
+        const check = () => {
+          if (!sandbox.chatGPTExportRunning && messages.some(m => m.type === "csi-progress" && m.state !== "running")) return resolve(messages.at(-1));
+          setTimeout(check, 15);
+        };
+        check();
+      })
+    };
+  }
+  const makeChat = (id, title, body, extra = {}) => ({
+    title, create_time: 1760000000, update_time: 1760000100, current_node: "m2",
+    mapping: {
+      m1: { id: "m1", parent: null, children: ["m2"], message: { id: "m1", author: { role: "user" }, content: { content_type: "text", parts: ["hi"] }, metadata: {} } },
+      m2: { id: "m2", parent: "m1", children: [], message: { id: "m2", author: { role: "assistant" }, content: { content_type: "text", parts: [body] }, metadata: {} } }
+    },
+    ...extra
+  });
+
+  await test("P1.1: incremental profile isolates site, options, folder, format and effective attachments", () => {
+    const sideJs = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
+    const match = sideJs.match(/const profileFor = [\s\S]*?\]\);/);
+    assert.ok(match, "profileFor found in sidepanel.js");
+    const evalProfile = (site, destination, options) => {
+      const fn = new Function("listSourceOf", "pageKind", "tab", "destination", `return (${match[0].replace(/^const profileFor = /, "").replace(/;$/, "")})`);
+      return fn(() => site, () => "site", {}, destination)(options);
+    };
+    const base = { scope: "choose", formats: ["md", "html"], saveMode: "folder", attachments: true, gallery: false, textMode: "1", steps: false, obsidian: false, toc: false, mask: false, encrypted: false, tags: "", pdfStyle: "standard" };
+    const p0 = evalProfile("chatgpt", "folder-a", base);
+    assert.strictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, formats: ["html", "md"] }), "format order independent");
+    assert.notStrictEqual(p0, evalProfile("claude", "folder-a", base), "site isolated");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-b", base), "folder isolated");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, saveMode: "zip" }), "saveMode isolated");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, formats: ["md"] }), "format change isolated");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, scope: "all" }), "scope=all effective attachments=false isolated from choose attachments=true");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, steps: true }), "steps isolated");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, obsidian: true }), "obsidian isolated");
+    assert.notStrictEqual(p0, evalProfile("chatgpt", "folder-a", { ...base, tags: "work" }), "tags isolated");
+  });
+
+  await test("P1.2: interrupted folder job resumes completed only, retries failed chats and failed attachments", async () => {
+    const c1 = "11111111-1111-1111-1111-111111111111";
+    const c2 = "22222222-2222-2222-2222-222222222222";
+    const c3 = "33333333-3333-3333-3333-333333333333";
+    const chats = {
+      [c1]: makeChat(c1, "Good", "ok"),
+      [c2]: makeChat(c2, "BadAtt", "file", { mapping: {
+        m1: { id: "m1", parent: null, children: ["m2"], message: { id: "m1", author: { role: "user" }, content: { content_type: "text", parts: ["see"] }, metadata: { attachments: [{ id: "file-missing1", name: "a.pdf" }] } } },
+        m2: { id: "m2", parent: "m1", children: [], message: { id: "m2", author: { role: "assistant" }, content: { content_type: "text", parts: ["done"] }, metadata: {} } }
+      } }),
+      [c3]: makeChat(c3, "FailFetch", "never")
+    };
+    const selection = [{ id: c1, title: "Good", update_time: "2026-01-01T00:00:00Z" }, { id: c2, title: "BadAtt", update_time: "2026-01-02T00:00:00Z" }, { id: c3, title: "FailFetch", update_time: "2026-01-03T00:00:00Z" }];
+    const h = makeExporterHarness({ chats, failFetch: new Set([c3, "file-missing1"]) });
+    const start = h.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md"], attachments: true, saveMode: "folder", sourceKey: "chatgpt", profile: "prof1" });
+    assert.ok(start.started);
+    const done = await h.waitDone();
+    assert.deepStrictEqual([...done.failed].sort(), [c2, c3].sort(), `both failed attachment and failed fetch reported (${done.message})`);
+    const checkpointed = h.messages.flatMap(m => m.checkpoint || []).map(x => x.id);
+    assert.deepStrictEqual(checkpointed, [c1], "only completed chat checkpointed");
+    // Resume skips c1 and retries c2 + c3
+    const h2 = makeExporterHarness({ chats: { ...chats, [c3]: makeChat(c3, "Fixed", "ok") } });
+    h2.sandbox.chatGPTExporter({ scope: "choose", selection, known: { [c1]: "2026-01-01T00:00:00Z" }, formats: ["md"], attachments: true, saveMode: "folder", sourceKey: "chatgpt", profile: "prof1" });
+    const done2 = await h2.waitDone();
+    assert.deepStrictEqual([...done2.failed], [], "retry succeeds");
+    assert.deepStrictEqual(h2.messages.flatMap(m => m.checkpoint || []).map(x => x.id).sort(), [c2, c3].sort(), "only c2 and c3 re-run and checkpointed");
+  });
+
+  await test("P1.3: broken parent chain, cycle, prototype key and missing selected messages set incomplete", async () => {
+    const broken = { title: "Broken", current_node: "m2", mapping: { m2: { id: "m2", parent: "missing", message: user("hi", "m2") } } };
+    const rBroken = { attachments: [] };
+    render.buildDocument(broken, { t, report: rBroken, includeSteps: false });
+    assert.strictEqual(rBroken.incomplete, true, "broken parent chain");
+
+    const cycle = { title: "Cycle", current_node: "m2", mapping: { m1: { id: "m1", parent: "m2", message: user("a", "m1") }, m2: { id: "m2", parent: "m1", message: bot("b", "m2") } } };
+    const rCycle = { attachments: [] };
+    render.buildDocument(cycle, { t, report: rCycle, includeSteps: false });
+    assert.strictEqual(rCycle.incomplete, true, "cycle detected");
+
+    const proto = { title: "Proto", current_node: "m1", mapping: { m1: { id: "m1", parent: "toString", message: user("a", "m1") } } };
+    const rProto = { attachments: [] };
+    render.buildDocument(proto, { t, report: rProto, includeSteps: false });
+    assert.strictEqual(rProto.incomplete, true, "prototype key parent not followed");
+
+    const { ctx } = makeCtx(makeFetch().impl);
+    const missingSel = await core.exportConversation({ id: ID, ctx, opts: { formats: ["md"], attachments: false, textMode: "1", steps: false, messageIds: ["u1", "no-such-msg"] } });
+    assert.strictEqual(missingSel.report.incomplete, true, "missing selected message flagged incomplete");
+    assert.strictEqual(missingSel.needsReport, true, "needsReport true when incomplete");
+  });
+
+  await test("P1.4: bulk ZIP splits at chat boundaries with independent indexes, safe filenames and recovery links", async () => {
+    const c1 = "aaaaaaaa-1111-1111-1111-111111111111";
+    const c2 = "bbbbbbbb-2222-2222-2222-222222222222";
+    const big = "x".repeat(600 * 1024);
+    const chats = {
+      [c1]: makeChat(c1, "Bad/../Chat:1?", big + "1"),
+      [c2]: makeChat(c2, "Second:Chat*2", big + "2")
+    };
+    const selection = [{ id: c1, title: "Bad/../Chat:1?", update_time: "2026-01-01T00:00:00Z" }, { id: c2, title: "Second:Chat*2", update_time: "2026-01-02T00:00:00Z" }];
+    // Add a missing attachment on c1 so we verify part 2's report doesn't inherit part 1's failures.
+    chats[c1].mapping.m1.message.metadata = { attachments: [{ id: "file-part1err", name: "p1.bin" }] };
+    const h = makeExporterHarness({ chats, failFetch: new Set(["file-part1err"]) });
+    // Force split after c1 by setting partMB=1 with >1MB single chat output (md + txt = ~1.2MB)
+    h.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md", "html", "txt"], attachments: true, saveMode: "zip", partMB: 1, sourceKey: "chatgpt", profile: "pSplit" });
+    const doneZip = await h.waitDone();
+    assert.strictEqual(h.offers.length, 2, `expected 2 split ZIPs, got ${h.offers.length} (${doneZip.state}: ${doneZip.message})`);
+    assert.match(h.offers[0].download, /-part-001\.zip$/);
+    assert.match(h.offers[1].download, /-part-002\.zip$/);
+    assert.ok(h.offers[0].text.includes("part-001.zip") && h.offers[1].text.includes("part-002.zip"), "recovery links show filenames");
+    assert.strictEqual(h.sandbox.chatGPTExportDownloadUrls.length, 2, "all recovery URLs tracked");
+    // Inspect both ZIPs with Python zipfile
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "csi-p1-"));
+    try {
+      const paths = [];
+      for (let i = 0; i < 2; i++) {
+        const p = path.join(tmp, h.offers[i].download);
+        fs.writeFileSync(p, Buffer.from(await h.offers[i].blob.arrayBuffer()));
+        paths.push(p);
+      }
+      const out = execFileSync("python3", ["-c", `
+import zipfile, json, sys
+z1, z2 = zipfile.ZipFile(sys.argv[1]), zipfile.ZipFile(sys.argv[2])
+assert z1.testzip() is None and z2.testzip() is None
+n1, n2 = z1.namelist(), z2.namelist()
+for n in n1 + n2:
+    assert not n.startswith("/") and all(p not in ("", ".", "..") for p in n.split("/")), n
+for req in ["index.md", "index.html", "assets/chats.js", "download-report.json", "README.txt"]:
+    assert req in n1 and req in n2, req
+d1 = {x.split("/")[1] for x in n1 if x.startswith("chats/")}
+d2 = {x.split("/")[1] for x in n2 if x.startswith("chats/")}
+assert len(d1) == 1 and len(d2) == 1 and d1.isdisjoint(d2), (d1, d2)
+r1 = json.loads(z1.read("download-report.json"))
+r2 = json.loads(z2.read("download-report.json"))
+assert len(r1["failures"]) == 1 and len(r2["failures"]) == 0, (r1["failures"], r2["failures"])
+print("ok")`, ...paths]).toString().trim();
+      assert.strictEqual(out, "ok");
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+
+  await test("P1.5: sleepFor, pause, cancel and folder write errors never mark unsaved items complete", async () => {
+    const pre = new AbortController();
+    pre.abort(new Error("already aborted"));
+    await assert.rejects(core.sleepFor(5000, pre.signal), /already aborted/);
+
+    const c1 = "44444444-4444-4444-4444-444444444444";
+    const c2 = "55555555-5555-5555-5555-555555555555";
+    const chats = { [c1]: makeChat(c1, "One", "alpha"), [c2]: makeChat(c2, "Two", "beta") };
+    const selection = [{ id: c1, title: "One", update_time: "2026-01-01T00:00:00Z" }, { id: c2, title: "Two", update_time: "2026-01-02T00:00:00Z" }];
+
+    // Pause then cancel before chat 1 finishes
+    const hCancel = makeExporterHarness({ chats });
+    hCancel.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md"], saveMode: "folder", sourceKey: "chatgpt", profile: "pCancel" });
+    hCancel.sendToPanel({ type: "csi-pause", paused: true });
+    await core.sleepFor(50);
+    hCancel.sendToPanel({ type: "csi-cancel" });
+    const cancelled = await hCancel.waitDone();
+    assert.strictEqual(cancelled.state, "cancelled");
+    assert.deepStrictEqual([...hCancel.messages.flatMap(m => m.checkpoint || [])], [], "cancelled job checkpoints nothing");
+
+    // Folder write error must not checkpoint unsaved chat
+    const hErr = makeExporterHarness({ chats, folderErrorOn: "One" });
+    hErr.sandbox.chatGPTExporter({ scope: "choose", selection, formats: ["md"], saveMode: "folder", sourceKey: "chatgpt", profile: "pErr" });
+    const errored = await hErr.waitDone();
+    assert.strictEqual(errored.state, "error", `${errored.state}: ${errored.message}`);
+    assert.deepStrictEqual([...hErr.messages.flatMap(m => m.checkpoint || [])], [], "folder error checkpoints nothing");
+  });
+
   console.log(process.exitCode ? "\nFAILED" : `\n${passed} tests passed`);
 })();

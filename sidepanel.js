@@ -24,7 +24,8 @@ let backupState = {};           // id → update_time (incremental backup)
 let folderHandle = null;
 let destination = "folder";
 const profileFor = options => JSON.stringify([listSourceOf(tab) || pageKind(tab), options.formats.toSorted(),
-  options.saveMode === "folder" ? destination : "zip", options.attachments, options.gallery, options.textMode,
+  options.saveMode === "folder" ? destination : "zip",
+  options.scope === "all" ? false : options.attachments, options.gallery, options.textMode,
   options.steps, options.obsidian, options.toc, options.mask, options.encrypted, options.tags, options.pdfStyle]);
 
 for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n);
@@ -461,7 +462,7 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type !== "csi-progress" || !sender.tab || sender.id !== chrome.runtime.id) return;
   progressByTab.set(sender.tab.id, { state: message.state, message: String(message.message || ""), fraction: message.fraction });
   const finished = message.checkpoint || message.exported;
-  if (message.profile && finished?.length) {
+  if (message.profile && finished?.length && message.state !== "cancelled" && message.state !== "error") {
     for (const item of finished) if (item?.id && item.update_time) backupState[message.profile + ":" + item.id] = item.update_time;
     chrome.storage.local.set({ backupState }).catch(() => {});
     renderBackupInfo();

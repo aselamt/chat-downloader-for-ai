@@ -99,12 +99,15 @@ async function record(host, state) {
   await chrome.storage.local.set({ history: [{ host, state, time: Date.now() }, ...history].slice(0, 40) });
 }
 chrome.runtime.onMessage.addListener((m, sender) => {
-  if (sender.id !== chrome.runtime.id || !sender.tab || m.type !== "csi-progress" || m.state === "running") return;
-  record(new URL(sender.url).hostname, m.failed?.length ? "partial" : m.state);
-  if (m.sourceKey && m.profile) {
+  if (sender.id !== chrome.runtime.id || !sender.tab || m.type !== "csi-progress") return;
+  if (m.sourceKey && m.profile && Array.isArray(m.failed)) {
     const key = "job:" + m.sourceKey;
     chrome.storage.local.get(key).then(data => {
       if (data[key]?.profile === m.profile) return chrome.storage.local.set({ [key]: { ...data[key], failed: m.failed } });
     });
   }
+  if (m.state === "running") return;
+  let host = "";
+  try { host = new URL(sender.url).hostname; } catch {}
+  record(host, m.failed?.length ? "partial" : m.state);
 });
