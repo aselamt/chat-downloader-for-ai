@@ -12,7 +12,7 @@ Paste these texts into the fields of the Chrome Web Store developer dashboard.
 | Category | Productivity |
 | Languages | English (default), Türkçe, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, 日本語, 简体中文. Name and short description come from `_locales` automatically. |
 | Icon | `icons/icon128.png` (included in the package). See **Icon and names** below. |
-| Screenshots (1280×800), **from 3.x: retake before publishing** | `store/screenshot-{1,2,3}-en.png` for English and other languages; `store/screenshot-{1,2,3}-tr.png` for Turkish |
+| Screenshots (1280×800, v4.0.0) | `store/screenshot-{1,2,3}-en.png` for English and other languages; `store/screenshot-{1,2,3}-tr.png` for Turkish |
 | Small promo tile (440×280) | `store/promo-small-440x280.png` |
 | Privacy policy URL | https://aselamt.github.io/chat-downloader-for-ai/privacy.html |
 
@@ -98,5 +98,5 @@ Let users download and back up their own AI chat conversations from supported AI
 
 ## Icon and names
 
-- The icon is an original speech bubble with a download arrow, drawn by `tools/make-icon.py`. `tools/make-store-assets.py` puts the same icon on the Store images.
+- The panel and promotional tile use the teal download icon from `icons/`. Store screenshots show the extension and offline archive with sample conversations.
 - Product names appear only to say which sites are supported. The side panel and the description say the extension is not affiliated with their owners.

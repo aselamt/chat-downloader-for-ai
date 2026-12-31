@@ -18,6 +18,14 @@
 
   function setTheme(theme) {
     root.dataset.theme = theme;
+    document.querySelectorAll(".shot").forEach(link => {
+      const image = link.querySelector("img");
+      const suffix = (theme === "dark" ? "-dark" : "") + "-" + root.lang + ".png";
+      const path = link.getAttribute("href").replace(/(-dark)?-(en|tr)\.png$/, suffix);
+      link.setAttribute("href", path);
+      image.src = path;
+      image.alt = image.dataset[root.lang];
+    });
     themeButton.setAttribute("aria-pressed", String(theme === "dark"));
     themeButton.setAttribute("aria-label", root.lang === "tr" ? "Koyu tema" : "Dark mode");
   }
@@ -36,13 +44,8 @@
         const url = new URL(link.href);
         url.searchParams.set("lang", lang);
         link.href = url.href;
-      } else if (href.startsWith("assets/")) {
+      } else if (href.startsWith("assets/sample-")) {
         link.setAttribute("href", href.replace(/-(en|tr)\./, "-" + lang + "."));
-        const image = link.querySelector("img");
-        if (image) {
-          image.src = link.href;
-          image.alt = image.dataset[lang];
-        }
       }
     }
     setTheme(root.dataset.theme);

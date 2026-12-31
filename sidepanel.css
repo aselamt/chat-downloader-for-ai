@@ -1,16 +1,15 @@
 :root {
-  /* ChatGPT palette: neutral gray/black/white; the primary button is black in light theme, white in dark. */
   color-scheme: light dark;
-  --bg: #fff; --fg: #0d0d0d; --muted: #6b6b6b; --card: #fff; --line: #e5e5e5; --hover: #f4f4f4;
-  --accent: #0d0d0d; --accent-fg: #fff; --accent-hover: #2f2f2f; --selected: #f4f4f4; --selected-line: #0d0d0d;
-  --error: #d92d20; --focus: #2564c8; --badge: #10a37f;
+  --bg: #fff; --fg: #16434a; --muted: #50696c; --card: #fff; --line: #cde1df; --hover: #e4f5f3;
+  --accent: #16434a; --accent-fg: #fff; --accent-hover: #106065; --selected: #e4f5f3; --selected-line: #16434a;
+  --error: #d92d20; --focus: #00767b; --badge: #117976;
   font-family: ui-sans-serif, -apple-system, system-ui, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #212121; --fg: #ececec; --muted: #a0a0a0; --card: #2a2a2a; --line: #3a3a3a; --hover: #303030;
-    --accent: #fff; --accent-fg: #0d0d0d; --accent-hover: #e5e5e5; --selected: #303030; --selected-line: #ececec;
-    --error: #ff7a73; --focus: #6aa5ff;
+    --bg: #0c2226; --fg: #e2f7f5; --muted: #a7c5c5; --card: #122e32; --line: #305155; --hover: #204145;
+    --accent: #a4e2df; --accent-fg: #16434a; --accent-hover: #cde1df; --selected: #204145; --selected-line: #e2f7f5;
+    --error: #ff7a73; --focus: #72e5df;
   }
 }
 * { box-sizing: border-box; }
@@ -83,7 +82,7 @@ form > .toggle { margin-bottom: 8px; }
 #download { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 11px 18px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font: 600 13px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
 #download:hover:not(:disabled) { background: var(--accent-hover); }
 #download:disabled { opacity: .45; cursor: not-allowed; }
-:is(button, input, select, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+:is(button, input, select, summary, a, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .fine { margin: 10px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
 
 /* v3: message selection, filters, save location, advanced */

@@ -1,96 +1,63 @@
-"""Store images: python3 tools/make-store-assets.py <raw-screenshots-dir>
-Input (Chrome screenshots made by tools/e2e/extension.js and tools/store-demo.js):
-  panel-current-light-{en,tr}.png, panel-choose-light-{en,tr}.png, demo-{en,tr}.png"""
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-import os, sys
+"""Capture website and store views. Pass the folder containing the EN/TR
+panel-current and panel-choose captures from tools/e2e/extension.js.
+Set CHROME_BIN to override the Chrome executable."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 
-src = sys.argv[1]
-root = os.path.join(os.path.dirname(__file__), "..")
-out = os.path.join(root, "store")
-HELVETICA = "/System/Library/Fonts/Helvetica.ttc"  # macOS
-LIBERATION = "/usr/share/fonts/truetype/liberation/LiberationSans-{}.ttf"  # Linux, same metrics
-def font(size, bold=False):
-    if os.path.exists(HELVETICA): return ImageFont.truetype(HELVETICA, size, index=1 if bold else 0)
-    return ImageFont.truetype(LIBERATION.format("Bold" if bold else "Regular"), size)
+root = Path(__file__).resolve().parents[1]
+src = Path(sys.argv[1]).resolve()
+store = root / "store"
+assets = root / "docs/assets"
+chrome = os.getenv("CHROME_BIN") or shutil.which("google-chrome") or shutil.which("chromium") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
-def background(w, h):
-    img = Image.new("RGB", (w, h))
-    d = ImageDraw.Draw(img)
-    for y in range(h):
-        k = y / h
-        d.line([(0, y), (w, y)], fill=(int(244 - 22 * k), int(244 - 22 * k), int(244 - 22 * k)))
-    return img
 
-def shadowed(base, layer, xy, radius=18):
-    pad = 40
-    shadow = Image.new("RGBA", (layer.width + pad * 2, layer.height + pad * 2), (0, 0, 0, 0))
-    mask = Image.new("L", layer.size, 255)
-    shadow.paste((10, 40, 30, 90), (pad, pad + 10), mask)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(18))
-    base.paste(shadow, (xy[0] - pad, xy[1] - pad), shadow)
-    rounded = Image.new("L", layer.size, 0)
-    ImageDraw.Draw(rounded).rounded_rectangle([0, 0, layer.width - 1, layer.height - 1], radius=radius, fill=255)
-    base.paste(layer.convert("RGB"), xy, rounded)
+def capture(page, output, width, height, dark=False):
+    subprocess.run([
+        chrome, "--headless", "--no-first-run", "--disable-background-networking",
+        "--hide-scrollbars", "--force-device-scale-factor=1",
+        "--user-data-dir=" + str(work / "profile"),
+        "--window-size=" + str(width) + "," + str(height),
+        "--virtual-time-budget=1500", "--screenshot=" + str(output),
+        *(["--force-dark-mode"] if dark else []), page.as_uri()
+    ], check=True)
 
-def wrap(text, fnt, width, draw):
-    lines, line = [], ""
-    for word in text.split():
-        trial = (line + " " + word).strip()
-        if draw.textlength(trial, font=fnt) <= width: line = trial
-        else: lines.append(line); line = word
-    return lines + [line]
 
-def caption(img, title, sub, x, y, width, size=54):
-    d = ImageDraw.Draw(img)
-    for line in wrap(title, font(size, True), width, d):
-        d.text((x, y), line, font=font(size, True), fill=(13, 13, 13)); y += size + 12
-    y += 14
-    for line in wrap(sub, font(22), width, d):
-        d.text((x, y), line, font=font(22), fill=(107, 107, 107)); y += 32
+with tempfile.TemporaryDirectory() as temp:
+    work = Path(temp)
+    page = work / "preview.html"
+    for lang in ("en", "tr"):
+        demo = work / lang
+        subprocess.run(["node", root / "tools/store-demo.js", demo, lang], check=True)
+        archive = next(demo.glob("chats/*/conversation.html"))
+        original = archive.read_text()
+        for scheme in ("light", "dark"):
+            dark = scheme == "dark"
+            # Pin the demo's media query even when the host OS forces dark mode.
+            archive.write_text(original.replace("@media(prefers-color-scheme:dark)",
+                                                "@media all" if dark else "@media not all"))
+            suffix = ("-dark" if dark else "") + "-" + lang + ".png"
+            capture(archive, assets / ("screenshot-2" + suffix), 1280, 800, dark)
+            for number, view in ((1, "current"), (3, "choose")):
+                panel = src / f"panel-{view}-{scheme}-{lang}.png"
+                shutil.copyfile(panel, assets / (f"screenshot-{number}" + suffix))
+                if dark != (number == 3):
+                    continue
+                # The Store requires landscape frames. Show the archive beside the panel.
+                page.write_text(f"""<!doctype html><style>
+                  body {{margin:0; display:flex}}
+                  iframe {{flex:1; border:0; height:100vh}}
+                  img {{height:100vh; border-left:1px solid #648c8c}}
+                </style><iframe src="{archive.as_uri()}"></iframe><img src="{panel.as_uri()}">""")
+                capture(page, store / (f"screenshot-{number}-{lang}.png"), 1280, 800, dark)
+        shutil.copyfile(assets / f"screenshot-2-{lang}.png", store / f"screenshot-2-{lang}.png")
 
-def icon(img, xy, size):
-    ic = Image.open(os.path.join(root, "icons", "icon512.png")).resize((size, size), Image.LANCZOS)  # the extension's own icon
-    img.paste(ic, xy, ic)
-
-texts = {
-    "tr": [("Sohbetinin hemen yanında.", "ChatGPT, Google AI Mode ve Antigravity. Yan panelden açık sohbeti, tüm sohbetlerini ya da seçtiklerini PDF, Word, Markdown veya HTML olarak ekleriyle indir. Formüller ve kaynaklar korunur."),
-           ("ChatGPT arayüzünde HTML.", "Sol panelde sohbetlerin, arama, kod blokları ve tablolar. Açık/koyu temaya uyar; internet gerekmez."),
-           ("İndireceğin sohbetleri seç.", "Tüm sohbetlerinde ara, işaretle ve yalnızca seçtiklerini ekleriyle birlikte indir. İlerlemeyi panelden izle, istersen iptal et.")],
-    "en": [("Right next to your chat.", "ChatGPT, Google AI Mode and Antigravity. From the side panel, download the open chat, all chats or just the ones you pick as PDF, Word, Markdown or HTML with attachments. Math and sources are kept."),
-           ("HTML in the ChatGPT look.", "Your chats in the sidebar, search, code blocks and tables. Follows light/dark theme; works offline."),
-           ("Choose which chats to download.", "Search all your chats, tick the ones you want and download just those with attachments. Follow progress in the panel and cancel any time.")]
-}
-
-def panel_image(name, lang):
-    img = Image.open(os.path.join(src, f"{name}-{lang}.png")).convert("RGB")
-    scale = 700 / img.height
-    return img.resize((int(img.width * scale), 700), Image.LANCZOS)
-
-for lang in ("tr", "en"):
-    for number, panel_name in ((1, "panel-current-light"), (3, "panel-choose-light")):
-        img = background(1280, 800)
-        icon(img, (90, 110), 72)
-        title, sub = texts[lang][number - 1]
-        caption(img, title, sub, 90, 220, 560, 50)
-        panel = panel_image(panel_name, lang)
-        shadowed(img, panel, (1280 - panel.width - 150, 50), radius=16)
-        img.save(os.path.join(out, f"screenshot-{number}-{lang}.png"))
-    # 2) HTML view
-    demo = Image.open(os.path.join(src, f"demo-{lang}.png")).convert("RGB")
-    demo = demo.resize((840, int(demo.height * 840 / demo.width)), Image.LANCZOS)
-    img = background(1280, 800)
-    icon(img, (60, 90), 72)
-    title, sub = texts[lang][1]
-    caption(img, title, sub, 60, 200, 320, 40)
-    shadowed(img, demo, (1280 - 840 - 40, (800 - demo.height) // 2), radius=14)
-    img.save(os.path.join(out, f"screenshot-2-{lang}.png"))
-
-# Small promo tile 440x280 (language independent)
-tile = background(440, 280)
-icon(tile, (30, 30), 84)
-d = ImageDraw.Draw(tile)
-d.text((30, 140), "Chat Downloader", font=font(34, True), fill=(13, 13, 13))
-d.text((30, 184), "for AI", font=font(34, True), fill=(79, 70, 229))
-d.text((30, 234), "PDF · Word · Markdown · HTML · JSON", font=font(16), fill=(107, 107, 107))
-tile.save(os.path.join(out, "promo-small-440x280.png"))
-print("images written:", sorted(f for f in os.listdir(out) if f.endswith(".png")))
+    page.write_text(f"""<!doctype html><style>
+      body {{margin:0; display:grid; place-items:center; height:100vh;
+            background:radial-gradient(ellipse at top,#effdfc,#a4d9d7)}}
+      img {{width:192px}}
+    </style><img src="{(root / 'icons/icon512.png').as_uri()}">""")
+    capture(page, store / "promo-small-440x280.png", 440, 280)

@@ -1,21 +1,45 @@
 :root {
   color-scheme: light;
-  --bg:#fff; --ink:#141d32; --text:#455167; --link:#344dc2;
-  --line:#dce2ee; --panel:#eff4ff;
+  --bg:#fff; --ink:#123e44; --text:#405e62; --link:#08656a;
+  --line:#d3e6e5; --panel:#e6f6f4;
   font: 17px/1.65 system-ui,sans-serif;
   background:var(--bg); color:var(--text);
 }
 :root[data-theme=dark] {
   color-scheme:dark;
-  --bg:#101522; --ink:#f5f7ff; --text:#bfc9df; --link:#a5bcff;
-  --line:#333e56; --panel:#1b2540;
+  --bg:#0b2024; --ink:#e8f9f8; --text:#b5d0cf; --link:#92e3df;
+  --line:#2c4b50; --panel:#143337;
 }
 html[lang=en] span[lang=tr], html[lang=tr] span[lang=en] {display:none}
 * {box-sizing:border-box}
 body {margin:auto; width:min(1140px,91%); overflow-wrap:anywhere}
 a,summary {color:var(--link); text-underline-offset:4px; cursor:pointer; font-weight:600}
 a:hover,summary:hover {text-decoration:underline}
-:focus-visible {outline:3px solid var(--link); outline-offset:4px}
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline:3px solid var(--link);
+  outline-offset:3px;
+  box-shadow:0 0 0 3px var(--bg);
+  scroll-margin-block:1rem;
+}
+.skip:focus {display:inline-block; margin:12px 0}
+.shot {display:block; border-radius:1rem; min-width:0}
+.panel-shot {
+  width:min(100%, 320px);
+  justify-self:center;
+  position:relative;
+  isolation:isolate;
+}
+.panel-shot::before {
+  content:""; position:absolute; inset:5% -22%; z-index:-1;
+  background:radial-gradient(ellipse, #79c8c575, transparent 70%);
+  pointer-events:none;
+}
+.hero {padding-block:clamp(32px,4vw,60px)}
+:root[data-theme=dark] .actions .primary {background:#a4e2df; color:#10373b}
+:root[data-theme=dark] .actions .primary:hover {background:#c7f5f1}
+@media(max-width:520px) {
+  .panel-shot::before {inset:0}
+}
 .skip:not(:focus) {position:absolute; left:-100vw}
 header,footer,.brand,nav,.actions,.controls,.logos,.logos li {display:flex; align-items:center; gap:1rem; flex-wrap:wrap}
 header,footer {padding:1.25rem 0; font-size:.89rem}
@@ -42,9 +66,9 @@ h3 {font-size:1.18rem}
 .actions {margin:1.6rem 0 1rem; gap:.65rem}
 .actions a {padding:.74rem 1.1rem; border:1px solid var(--line); border-radius:.75rem}
 .actions a:hover {background:var(--panel)}
-.actions .primary {background:#354fc6; color:white; border-color:transparent}
-.actions .primary:hover {background:#223ba7}
-.shot img {display:block; width:100%; border-radius:1rem; box-shadow:0 14px 42px #15266418; border:1px solid var(--line)}
+.actions .primary {background:#164d52; color:white; border-color:transparent}
+.actions .primary:hover {background:#0a393d}
+.shot img {display:block; width:100%; border-radius:1rem; box-shadow:0 14px 42px #10494d26; border:1px solid var(--line)}
 .logos {padding:1.6rem 0; margin:0; justify-content:space-around; border-bottom:1px solid var(--line)}
 .logos li {font-weight:650; font-size:.95rem; gap:.45rem}
 [data-theme=dark] .logos img:is([src*=openai],[src*=grok]) {filter:invert(1)}
@@ -69,7 +93,8 @@ footer {justify-content:center; padding:2rem 0}
 @media(max-width:960px) {
   nav {order:3; width:100%; justify-content:center}
   .split,.steps {grid-template-columns:1fr; gap:1.7rem}
-  .shot {max-width:650px; order:2; justify-self:center}
+  .shot {max-width:650px; justify-self:center}
+  #formats .shot {order:2}
   .hero h1 br {display:block}
 }
 @media(max-width:620px) {
