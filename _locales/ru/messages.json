@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Шаблон для одного чата: title, date, site и id в фигурных скобках. Пусто — название и ID."
+  },
+  "pdfLayout": {
+    "message": "Макет PDF"
+  },
+  "pdfStyleCompact": {
+    "message": "Компактный"
+  },
+  "pdfStyleBook": {
+    "message": "Книга"
+  },
+  "managerTitle": {
+    "message": "Менеджер загрузок"
+  },
+  "managerPreview": {
+    "message": "Предпросмотр"
+  },
+  "managerResume": {
+    "message": "Продолжить"
+  },
+  "managerRetry": {
+    "message": "Повторить ошибки"
+  },
+  "managerPartMB": {
+    "message": "Размер части ZIP (МиБ)"
+  },
+  "managerTags": {
+    "message": "Теги (через запятую)"
+  },
+  "managerMask": {
+    "message": "Маскировать ключи, e-mail и телефоны (без вложений)"
+  },
+  "managerMaskScope": {
+    "message": "Только по шаблонам: маскирует распространённые e-mail, API-ключи/токены и телефоны. Не определяет имена, адреса и особые секреты. Вложения и галерея отключаются. Проверяйте вывод перед отправкой."
+  },
+  "managerEncrypted": {
+    "message": "Защитить ZIP паролем (.csi)"
+  },
+  "managerPassword": {
+    "message": "Пароль (от 12 символов, не сохраняется)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Открыть зашифрованный архив"
+  },
+  "managerUnlock": {
+    "message": "Расшифровать ZIP"
+  },
+  "managerLocalJson": {
+    "message": "Импорт локального JSON (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Преобразовать и скачать локально"
+  },
+  "managerCandidateSite": {
+    "message": "Необязательный захват (запрос прав только для выбранного сайта)"
+  },
+  "managerCandidateExport": {
+    "message": "Разрешить и скачать открытый чат"
+  },
+  "managerProfileName": {
+    "message": "Имя профиля"
+  },
+  "managerSave": {
+    "message": "Сохранить"
+  },
+  "managerApply": {
+    "message": "Применить"
+  },
+  "managerDelete": {
+    "message": "Удалить"
+  },
+  "managerScheduleLabel": {
+    "message": "Автоматический полный ZIP с открытой вкладки сайта"
+  },
+  "managerScheduleOff": {
+    "message": "Выкл."
+  },
+  "managerScheduleDaily": {
+    "message": "Ежедневно"
+  },
+  "managerScheduleWeekly": {
+    "message": "Еженедельно"
+  },
+  "managerScheduleSet": {
+    "message": "Сохранить расписание"
+  },
+  "managerScheduleConstraints": {
+    "message": "Требуется открытая вкладка с входом на поддерживаемом сайте со списком. Только ZIP; без папки, PDF и пароля. Токены не сохраняются, вкладки не открываются."
+  },
+  "managerHistory": {
+    "message": "История"
+  },
+  "managerClearHistory": {
+    "message": "Очистить историю"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · Экспорт / Alt+Shift+P · Пауза"
+  },
+  "managerPause": {
+    "message": "Пауза"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Сначала введите пароль архива."
+  },
+  "managerNone": {
+    "message": "Нет"
+  },
+  "managerEstimate": {
+    "message": "Приблизительная оценка (без файлов)"
+  },
+  "managerMessagesWord": {
+    "message": "сообщ."
+  },
+  "managerMasked": {
+    "message": "Маскировано"
+  },
+  "managerNoMatchingItems": {
+    "message": "Нет совпадений"
+  },
+  "managerNoJob": {
+    "message": "Подходящая задача не найдена"
+  },
+  "managerEnterPassword": {
+    "message": "Введите пароль и скачайте"
+  },
+  "managerHistoryEmpty": {
+    "message": "Истории пока нет"
+  },
+  "managerHistoryDone": {
+    "message": "Успешно"
+  },
+  "managerHistoryPartial": {
+    "message": "Частично"
+  },
+  "managerHistoryError": {
+    "message": "Ошибка"
+  },
+  "managerHistoryCancelled": {
+    "message": "Отменено"
+  },
+  "managerHistoryNoTab": {
+    "message": "Нет открытой вкладки"
+  },
+  "managerHistorySkipped": {
+    "message": "Пропущено"
+  },
+  "managerNoSchedule": {
+    "message": "Нет активного расписания"
+  },
+  "managerProfileNotFound": {
+    "message": "Профиль не найден"
+  },
+  "managerProfileApplied": {
+    "message": "Профиль применён"
+  },
+  "managerProfileSaved": {
+    "message": "Профиль сохранён"
+  },
+  "managerProfileDeleted": {
+    "message": "Профиль удалён"
+  },
+  "managerHistoryCleared": {
+    "message": "История очищена"
+  },
+  "managerInvalidSchedule": {
+    "message": "Неверный интервал расписания"
+  },
+  "managerScheduleCancelled": {
+    "message": "Расписание отменено"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "Выберите поддерживаемый API-сайт (не захват DOM) и ZIP без PDF и пароля."
+  },
+  "managerScheduleSaved": {
+    "message": "Расписание сохранено"
+  },
+  "providerAttachNote": {
+    "message": "Прямые HTTPS-вложения запрашиваются без межсайтовых учётных данных; защищённые или только метаданные указываются в отчёте."
+  },
+  "errEncryptionReq": {
+    "message": "Для шифрования нужны пароль от 12 символов, режим ZIP и отсутствие PDF."
+  },
+  "errFolderUnsupported": {
+    "message": "Режим папки не поддерживается в этом сценарии; выберите ZIP или один файл."
+  },
+  "errPdfUnsupported": {
+    "message": "Печать PDF не поддерживается в этом сценарии; снимите флажок PDF."
+  },
+  "errPasswordLength": {
+    "message": "Для шифрования требуется пароль не менее 12 символов."
+  },
+  "errEmptyExport": {
+    "message": "Экспорт не создал ни одного файла."
+  },
+  "errInvalidCandidate": {
+    "message": "Неверный выбор дополнительного сайта."
+  },
+  "errCandidateDenied": {
+    "message": "Доступ для $P1$ отклонён.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "Активная вкладка не соответствует URL/пути $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "На странице $P1$ не найдено читаемых сообщений.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "Список чатов не найден. Убедитесь, что боковая панель открыта."
+  },
+  "errCannotOpenChat": {
+    "message": "Не удалось открыть выбранный чат на странице."
   }
 }

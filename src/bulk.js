@@ -291,32 +291,26 @@
     };
   }
 
-  function validateExportOptions(options = {}, password = "", t = k => k, uiLang = "en") {
-    const tr = uiLang.startsWith("tr");
+  const trMsg = (t, key, fallback, subs) => { const v = typeof t === "function" ? t(key, subs) : ""; return v && v !== key ? v : fallback; };
+
+  function validateExportOptions(options = {}, password = "", t = k => k) {
     if (options.saveMode === "folder") {
-      throw new Error(tr
-        ? "Bu akışta klasör modu desteklenmez; ZIP/tek dosya modunu seç."
-        : "Folder save mode is not supported for this flow; choose ZIP/single file mode.");
+      throw new Error(trMsg(t, "errFolderUnsupported", "Folder save mode is not supported for this flow; choose ZIP/single file mode."));
     }
     const rawFormats = Array.isArray(options.formats) ? options.formats : [];
     if (rawFormats.includes("pdf")) {
-      throw new Error(tr
-        ? "Bu akışta PDF yazdırma desteklenmez; PDF seçimini kaldır."
-        : "PDF print is not supported for this flow; uncheck PDF.");
+      throw new Error(trMsg(t, "errPdfUnsupported", "PDF print is not supported for this flow; uncheck PDF."));
     }
     if (!rawFormats.length) throw new Error(t("errNoFormat"));
     const encrypted = Boolean(options.encrypted);
     if (encrypted && (typeof password !== "string" || password.length < 12)) {
-      throw new Error(tr
-        ? "Şifreleme için en az 12 karakterli parola gerekir."
-        : "Encryption requires a password of at least 12 characters.");
+      throw new Error(trMsg(t, "errPasswordLength", "Encryption requires a password of at least 12 characters."));
     }
     return { rawFormats, encrypted };
   }
 
   async function packageConversation({ conversation, options = {}, password = "", core, zip, formats, t = k => k, uiLang = "en" }) {
-    const tr = uiLang.startsWith("tr");
-    const { rawFormats, encrypted } = validateExportOptions(options, password, t, uiLang);
+    const { rawFormats, encrypted } = validateExportOptions(options, password, t);
     const maskedName = options.mask && formats?.mask ? formats.mask(String(options.fileName || "")) : String(options.fileName || "");
     const safeTags = options.mask && formats?.mask ? formats.mask(String(options.tags || "")) : String(options.tags || "");
     const result = await core.exportConversation({
@@ -326,7 +320,7 @@
       conversation
     });
     if (!result.entries?.length) {
-      throw new Error(tr ? "Dışa aktarma boş çıktı üretti." : "Export produced no output files.");
+      throw new Error(trMsg(t, "errEmptyExport", "Export produced no output files."));
     }
     const base = core.fileName(maskedName, {
       title: result.title,
@@ -353,16 +347,13 @@
 
   // End-to-end optional candidate capture: works even when tab.url is hidden before permission grant.
   async function exportCandidateConversation({ key, tabId, options = {}, password = "", permissionsApi, scriptingApi, core, zip, formats, t = k => k, uiLang = "en" }) {
-    const tr = uiLang.startsWith("tr");
     const candidate = CANDIDATES[key];
-    if (!candidate) throw new Error(tr ? "Geçersiz aday site seçimi." : "Invalid candidate site selection.");
-    validateExportOptions(options, password, t, uiLang);
+    if (!candidate) throw new Error(trMsg(t, "errInvalidCandidate", "Invalid candidate site selection."));
+    validateExportOptions(options, password, t);
     if (tabId === undefined || tabId === null) throw new Error(t("errOpenChat"));
     const perm = await requestCandidatePermissionByKey(key, permissionsApi);
     if (!perm.granted) {
-      throw new Error(tr
-        ? `${candidate.name} için site izni verilmedi.`
-        : `Permission denied for ${candidate.name}.`);
+      throw new Error(trMsg(t, "errCandidateDenied", `Permission denied for ${candidate.name}.`, [candidate.name]));
     }
     await scriptingApi.executeScript({ target: { tabId }, files: ["src/bulk.js"] });
     const [res] = await scriptingApi.executeScript({
@@ -383,13 +374,9 @@
     const payload = res?.result;
     if (!payload || payload.error) {
       if (payload?.error === "wrong_origin_or_path") {
-        throw new Error(tr
-          ? `Açık sekme seçili ${candidate.name} adresiyle eşleşmiyor.`
-          : `Active tab does not match the selected ${candidate.name} URL/path.`);
+        throw new Error(trMsg(t, "errCandidateMismatch", `Active tab does not match the selected ${candidate.name} URL/path.`, [candidate.name]));
       }
-      throw new Error(tr
-        ? `${candidate.name} sayfasında okunabilir sohbet mesajı bulunamadı.`
-        : `No readable chat messages found on the ${candidate.name} page.`);
+      throw new Error(trMsg(t, "errCandidateEmpty", `No readable chat messages found on the ${candidate.name} page.`, [candidate.name]));
     }
     return packageConversation({ conversation: payload.conversation, options, password, core, zip, formats, t, uiLang });
   }

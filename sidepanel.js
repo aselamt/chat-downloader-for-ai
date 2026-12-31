@@ -568,9 +568,7 @@ function refresh() {
   form.elements.attachments.disabled = all || noFiles;
   $("#site-note").hidden = !site && !provider;
   $("#site-note").textContent = provider && !site
-    ? `${t("providerNote", [provider.name])} ${uiLang.startsWith("tr")
-      ? "Doğrudan HTTPS bağlantısı bulunan ekler denenir; oturum kısıtlı veya yalnızca ad içeren ekler raporda belirtilir."
-      : "Direct HTTPS attachments are attempted without cross-origin credentials; session-gated or metadata-only items are reported."}`
+    ? `${t("providerNote", [provider.name])} ${t("providerAttachNote")}`
     : t("siteNote");
   for (const value of ["archived", "gpt"]) $(`#pick-filter option[value="${value}"]`).hidden = Boolean(provider) || site;
   $("#scope-row").hidden = false;
@@ -624,7 +622,7 @@ form.addEventListener("submit", async event => {
     if (options.encrypted) {
       options.password = $("#password").value;
       if (options.password.length < 12 || options.saveMode !== "zip" || options.formats.includes("pdf"))
-        throw new Error(uiLang.startsWith("tr") ? "Şifreleme için en az 12 karakter, ZIP ve PDF dışındaki biçimleri seç." : "Encryption requires 12+ characters, ZIP and no PDF.");
+        throw new Error(t("errEncryptionReq"));
     }
     // Folder permission must be requested right after a user action.
     if (options.saveMode === "folder") await ensureFolderPermission();

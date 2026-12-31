@@ -545,9 +545,7 @@
     await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: ["src/sites.js"] });
     const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: () => globalThis.__csi.sites.list() });
     const best = results.filter(entry => entry.result).sort((a, b) => b.result.length - a.result.length)[0];
-    if (!best) throw new Error(globalThis.chrome?.i18n?.getUILanguage?.().startsWith("tr")
-      ? "Bu sayfada sohbet listesi bulunamadı. Kenar çubuğunun açık olduğundan emin ol."
-      : "No chat list found on this page. Make sure the sidebar is open.");
+    if (!best) throw new Error(typeof t === "function" && t("errNoChatList") !== "errNoChatList" ? t("errNoChatList") : "No chat list found on this page. Make sure the sidebar is open.");
     return { frameId: best.frameId, items: best.result };
   }
 
@@ -582,9 +580,7 @@
     }
     const target = { tabId, frameIds: [frameId] };
     const [opened] = await chrome.scripting.executeScript({ target, func: id => globalThis.__csi.sites.openChat(document, id), args: [item.id] });
-    if (!opened?.result) throw new Error(globalThis.chrome?.i18n?.getUILanguage?.().startsWith("tr")
-      ? "Seçilen sohbet sayfada açılamadı."
-      : "Could not open the selected chat on the page.");
+    if (!opened?.result) throw new Error(typeof t === "function" && t("errCannotOpenChat") !== "errCannotOpenChat" ? t("errCannotOpenChat") : "Could not open the selected chat on the page.");
     const conversation = await fromTab(tabId, t);
     return { ...conversation, conversation_id: item.id, title: item.title || conversation.title };
   }

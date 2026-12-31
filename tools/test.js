@@ -611,9 +611,10 @@ print("ok")`, file]).toString();
 
   await test("every key used in code exists in both languages", () => {
     const keys = new Set();
-    for (const file of ["src/exporter.js", "src/sites.js", "src/core.js", "src/providers.js", "src/render.js", "src/docx.js", "src/background.js", "src/page-button.js", "sidepanel.js", "print.js"]) {
-      for (const m of fs.readFileSync(path.join(root, file), "utf8").matchAll(/\bt\(\s*"(\w+)"|t\(\s*[^"')]*\?\s*"(\w+)"\s*:\s*"(\w+)"/g)) [m[1], m[2], m[3]].filter(Boolean).forEach(k => keys.add(k));
-      for (const m of fs.readFileSync(path.join(root, file), "utf8").matchAll(/"((?:err|status|render|pick|tab)[A-Z]\w*)"/g)) keys.add(m[1]);
+    for (const file of ["src/exporter.js", "src/sites.js", "src/core.js", "src/providers.js", "src/render.js", "src/docx.js", "src/background.js", "src/page-button.js", "src/manager.js", "src/bulk.js", "sidepanel.js", "print.js"]) {
+      const content = fs.readFileSync(path.join(root, file), "utf8");
+      for (const m of content.matchAll(/\bt\(\s*"(\w+)"|t\(\s*[^"')]*\?\s*"(\w+)"\s*:\s*"(\w+)"|\btrMsg\(\s*t,\s*"(\w+)"/g)) [m[1], m[2], m[3], m[4]].filter(Boolean).forEach(k => keys.add(k));
+      for (const m of content.matchAll(/"((?:err|status|render|pick|tab|manager)[A-Z]\w*)"/g)) keys.add(m[1]);
     }
     for (const html of ["sidepanel.html", "print.html"]) for (const m of fs.readFileSync(path.join(root, html), "utf8").matchAll(/data-i18n(?:-[\w-]+)?="(\w+)"/g)) keys.add(m[1]);
     for (const m of fs.readFileSync(path.join(root, "manifest.json"), "utf8").matchAll(/__MSG_(\w+)__/g)) keys.add(m[1]);

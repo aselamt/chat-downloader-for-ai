@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Tek sohbet için kalıp: süslü ayraç içinde title, date, site, id. Boş bırakılırsa başlık ve kimlik kullanılır."
+  },
+  "pdfLayout": {
+    "message": "PDF düzeni"
+  },
+  "pdfStyleCompact": {
+    "message": "Sıkı"
+  },
+  "pdfStyleBook": {
+    "message": "Kitap"
+  },
+  "managerTitle": {
+    "message": "İndirme yöneticisi"
+  },
+  "managerPreview": {
+    "message": "Önizle"
+  },
+  "managerResume": {
+    "message": "Devam et"
+  },
+  "managerRetry": {
+    "message": "Hatalıları tekrarla"
+  },
+  "managerPartMB": {
+    "message": "ZIP parça hedefi (MiB)"
+  },
+  "managerTags": {
+    "message": "Etiketler (virgülle ayır)"
+  },
+  "managerMask": {
+    "message": "Yaygın anahtarları, e-postaları ve telefonları maskele (eksiz)"
+  },
+  "managerMaskScope": {
+    "message": "Yalnız kalıp tabanlıdır: yaygın e-posta, API anahtarı/belirteç ve telefon numaralarını maskeler. Ad, adres veya özel sırları tespit etmez. Maskeleme açıkken ekler ve galeri devre dışı bırakılır. Paylaşmadan önce çıktıyı gözden geçir."
+  },
+  "managerEncrypted": {
+    "message": "ZIP’i parolayla koru (.csi)"
+  },
+  "managerPassword": {
+    "message": "Parola (en az 12 karakter, kaydedilmez)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Şifreli arşivi aç"
+  },
+  "managerUnlock": {
+    "message": "ZIP şifresini çöz"
+  },
+  "managerLocalJson": {
+    "message": "Yerel JSON içe aktar (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Yerelde dönüştür ve indir"
+  },
+  "managerCandidateSite": {
+    "message": "İsteğe bağlı site yakalama (yalnız seçili site için izin ister)"
+  },
+  "managerCandidateExport": {
+    "message": "İzin ver ve açık sohbeti indir"
+  },
+  "managerProfileName": {
+    "message": "Profil adı"
+  },
+  "managerSave": {
+    "message": "Kaydet"
+  },
+  "managerApply": {
+    "message": "Uygula"
+  },
+  "managerDelete": {
+    "message": "Sil"
+  },
+  "managerScheduleLabel": {
+    "message": "Bu sitenin açık sekmesinden otomatik tam ZIP"
+  },
+  "managerScheduleOff": {
+    "message": "Kapalı"
+  },
+  "managerScheduleDaily": {
+    "message": "Günlük"
+  },
+  "managerScheduleWeekly": {
+    "message": "Haftalık"
+  },
+  "managerScheduleSet": {
+    "message": "Zamanlamayı kaydet"
+  },
+  "managerScheduleConstraints": {
+    "message": "Desteklenen liste sitesinde açık ve oturum açılmış bir sekme gerekir. Yalnız ZIP; klasör, PDF veya parola kullanılamaz. Belirteç saklanmaz ve yeni sekme açılmaz."
+  },
+  "managerHistory": {
+    "message": "Geçmiş"
+  },
+  "managerClearHistory": {
+    "message": "Geçmişi sil"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · İndir / Alt+Shift+P · Duraklat"
+  },
+  "managerPause": {
+    "message": "Duraklat"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Önce arşiv parolasını gir."
+  },
+  "managerNone": {
+    "message": "Yok"
+  },
+  "managerEstimate": {
+    "message": "Yaklaşık tahmin (ekler hariç)"
+  },
+  "managerMessagesWord": {
+    "message": "mesaj"
+  },
+  "managerMasked": {
+    "message": "Maskeli"
+  },
+  "managerNoMatchingItems": {
+    "message": "Eşleşen öğe yok"
+  },
+  "managerNoJob": {
+    "message": "Uygun işlem yok"
+  },
+  "managerEnterPassword": {
+    "message": "Parolayı girip indir"
+  },
+  "managerHistoryEmpty": {
+    "message": "Henüz geçmiş yok"
+  },
+  "managerHistoryDone": {
+    "message": "Başarılı"
+  },
+  "managerHistoryPartial": {
+    "message": "Kısmi"
+  },
+  "managerHistoryError": {
+    "message": "Hata"
+  },
+  "managerHistoryCancelled": {
+    "message": "İptal"
+  },
+  "managerHistoryNoTab": {
+    "message": "Açık sekme yok"
+  },
+  "managerHistorySkipped": {
+    "message": "Atlandı"
+  },
+  "managerNoSchedule": {
+    "message": "Aktif zamanlama yok"
+  },
+  "managerProfileNotFound": {
+    "message": "Profil bulunamadı"
+  },
+  "managerProfileApplied": {
+    "message": "Profil uygulandı"
+  },
+  "managerProfileSaved": {
+    "message": "Profil kaydedildi"
+  },
+  "managerProfileDeleted": {
+    "message": "Profil silindi"
+  },
+  "managerHistoryCleared": {
+    "message": "Geçmiş temizlendi"
+  },
+  "managerInvalidSchedule": {
+    "message": "Geçersiz zamanlama aralığı"
+  },
+  "managerScheduleCancelled": {
+    "message": "Zamanlama iptal edildi"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "API destekli bir site (DOM yakalama sitesi değil) ve PDF içermeyen parolasız ZIP seç."
+  },
+  "managerScheduleSaved": {
+    "message": "Zamanlama kaydedildi"
+  },
+  "providerAttachNote": {
+    "message": "Doğrudan HTTPS bağlantısı bulunan ekler denenir; oturum kısıtlı veya yalnızca ad içeren ekler raporda belirtilir."
+  },
+  "errEncryptionReq": {
+    "message": "Şifreleme için en az 12 karakterli parola, ZIP modu ve PDF içermeyen biçimler gerekir."
+  },
+  "errFolderUnsupported": {
+    "message": "Bu akışta klasör modu desteklenmez; ZIP/tek dosya modunu seç."
+  },
+  "errPdfUnsupported": {
+    "message": "Bu akışta PDF yazdırma desteklenmez; PDF seçimini kaldır."
+  },
+  "errPasswordLength": {
+    "message": "Şifreleme için en az 12 karakterli parola gerekir."
+  },
+  "errEmptyExport": {
+    "message": "Dışa aktarma boş çıktı üretti."
+  },
+  "errInvalidCandidate": {
+    "message": "Geçersiz aday site seçimi."
+  },
+  "errCandidateDenied": {
+    "message": "$P1$ için site izni verilmedi.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "Açık sekme seçili $P1$ adresiyle eşleşmiyor.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "$P1$ sayfasında okunabilir sohbet mesajı bulunamadı.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "Bu sayfada sohbet listesi bulunamadı. Kenar çubuğunun açık olduğundan emin ol."
+  },
+  "errCannotOpenChat": {
+    "message": "Seçilen sohbet sayfada açılamadı."
   }
 }

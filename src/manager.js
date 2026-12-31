@@ -1,8 +1,5 @@
 // Side panel only. Never persist transcript bodies, passwords or previews.
 (() => {
-  const tr = uiLang.startsWith("tr");
-  const label = pair => pair.split("|")[tr ? 1 : 0];
-  for (const el of document.querySelectorAll("[data-tool]")) el.textContent = label(el.dataset.tool);
   const local = chrome.storage.local;
   const maskText = text => globalThis.__csi?.formats?.mask ? globalThis.__csi.formats.mask(String(text || "")) : String(text || "");
   const cleanOptions = opts => {
@@ -20,7 +17,7 @@
     const file = $("#locked").files[0];
     if (!file) return $("#locked").click();
     const password = $("#password").value;
-    if (!password) throw new Error(label("Enter the archive password first.|Önce arşiv parolasını gir."));
+    if (!password) throw new Error(t("managerErrPasswordFirst"));
     const zip = await globalThis.__csi.formats.crypt(new Uint8Array(await file.arrayBuffer()), password, true);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(zip);
@@ -34,7 +31,7 @@
   const syncPauseLabel = () => {
     const id = tab?.id;
     const isPaused = id !== undefined && paused.has(id);
-    $("#pause").textContent = label(isPaused ? "Resume|Devam et" : "Pause|Duraklat");
+    $("#pause").textContent = t(isPaused ? "managerResume" : "managerPause");
   };
   globalThis.__csiManagerSync = syncPauseLabel;
   on("#pause", async () => {
@@ -99,23 +96,23 @@
   function renderEstimate(withPreview = false) {
     const opts = currentOptions();
     const est = computeEstimate(opts);
-    const formatsText = opts.formats.length ? opts.formats.join(", ").toUpperCase() : label("None|Yok");
-    const header = `${label("Approximate estimate (excluding files)|Yaklaşık tahmin (ekler hariç)")} ≈ ${est.kb} KB · ≈ ${est.seconds}s`;
+    const formatsText = opts.formats.length ? opts.formats.join(", ").toUpperCase() : t("managerNone");
+    const header = `${t("managerEstimate")} ≈ ${est.kb} KB · ≈ ${est.seconds}s`;
     const scopeInfo = opts.scope === "current"
-      ? (est.ready ? `${est.lines.length}/${est.total} ${label("messages|mesaj")}` : label("Current chat|Açık sohbet"))
-      : (est.ready ? `${est.count}/${est.total} ${label("chats|sohbet")}` : `${est.count} ${label("chats|sohbet")}`);
+      ? (est.ready ? `${est.lines.length}/${est.total} ${t("managerMessagesWord")}` : t("scopeCurrent"))
+      : (est.ready ? `${est.count}/${est.total} ${t("htmlChatsWord")}` : `${est.count} ${t("htmlChatsWord")}`);
     const flags = [
       opts.obsidian ? "Obsidian" : "",
       opts.toc ? "TOC" : "",
-      opts.mask ? label("Masked|Maskeli") : "",
+      opts.mask ? t("managerMasked") : "",
       opts.formats.includes("pdf") ? `PDF:${opts.pdfStyle}` : ""
     ].filter(Boolean).join(" · ");
-    const meta = `${scopeInfo} · ${label("Formats|Biçimler")}: ${formatsText}${flags ? ` · ${flags}` : ""}`;
+    const meta = `${scopeInfo} · ${t("formatsLegend")}: ${formatsText}${flags ? ` · ${flags}` : ""}`;
     const lines = withPreview ? est.lines : previewLines;
     if (withPreview && est.ready) previewLines = est.lines;
     const body = lines?.length
       ? "\n" + lines.slice(0, 100).join("\n") + (lines.length > 100 ? `\n… (+${lines.length - 100})` : "")
-      : (withPreview && est.ready ? `\n${label("No matching items|Eşleşen öğe yok")}` : "");
+      : (withPreview && est.ready ? `\n${t("managerNoMatchingItems")}` : "");
     $("#estimate").textContent = `${header}\n${meta}${body}`;
   }
 
@@ -145,7 +142,7 @@
   async function restore(failedOnly) {
     const key = "job:" + listSourceOf(tab);
     const job = (await local.get(key))[key];
-    if (!job || (failedOnly && !job.failed?.length)) throw new Error(label("No matching job|Uygun işlem yok"));
+    if (!job || (failedOnly && !job.failed?.length)) throw new Error(t("managerNoJob"));
     applySettings(job.settings);
     const ids = failedOnly ? job.failed : job.ids;
     if (ids) {
@@ -155,26 +152,26 @@
       selected.clear();
       for (const c of conversations) if (ids.includes(c.id)) selected.add(c.id);
       renderList();
-      if (!selected.size) throw new Error(label("No matching job|Uygun işlem yok"));
+      if (!selected.size) throw new Error(t("managerNoJob"));
     }
     form.elements.incremental.checked = !failedOnly;
     refresh();
     refreshEstimate();
-    if (job.settings.encrypted) { setStatus(label("Enter password and download|Parolayı girip indir")); return; }
+    if (job.settings.encrypted) { setStatus(t("managerEnterPassword")); return; }
     button.click();
   }
   on("#resume", () => restore(false));
   on("#retry", () => restore(true));
 
   const HISTORY_LABELS = {
-    done: "Success|Başarılı",
-    partial: "Partial|Kısmi",
-    error: "Error|Hata",
-    cancelled: "Cancelled|İptal",
-    "no open tab": "No open tab|Açık sekme yok",
-    skipped: "Skipped|Atlandı"
+    done: "managerHistoryDone",
+    partial: "managerHistoryPartial",
+    error: "managerHistoryError",
+    cancelled: "managerHistoryCancelled",
+    "no open tab": "managerHistoryNoTab",
+    skipped: "managerHistorySkipped"
   };
-  const intervalLabel = hours => hours === 24 ? label("Daily|Günlük") : hours === 168 ? label("Weekly|Haftalık") : `${hours} h`;
+  const intervalLabel = hours => hours === 24 ? t("managerScheduleDaily") : hours === 168 ? t("managerScheduleWeekly") : `${hours} h`;
 
   async function render() {
     const { profiles = [], history = [], schedule } = await local.get(["profiles", "history", "schedule"]);
@@ -182,21 +179,21 @@
     if (!history.length) {
       const li = document.createElement("li");
       li.dataset.state = "empty";
-      li.textContent = label("No history yet|Henüz geçmiş yok");
+      li.textContent = t("managerHistoryEmpty");
       $("#history").replaceChildren(li);
     } else {
       $("#history").replaceChildren(...history.map(item => {
         const li = document.createElement("li");
         const state = String(item.state || "");
         li.dataset.state = state;
-        const stateText = HISTORY_LABELS[state] ? label(HISTORY_LABELS[state]) : state;
+        const stateText = HISTORY_LABELS[state] ? t(HISTORY_LABELS[state]) : state;
         li.textContent = `${new Date(item.time).toLocaleString()} · ${item.host || "-"} · ${stateText}`;
         return li;
       }));
     }
     $("#scheduled").textContent = schedule
       ? `${schedule.host} · ${intervalLabel(schedule.hours)}`
-      : label("No active schedule|Aktif zamanlama yok");
+      : t("managerNoSchedule");
     $("#interval").value = String(schedule?.hours || 0);
   }
 
@@ -206,12 +203,12 @@
     const { profiles = [] } = await local.get("profiles");
     const match = profiles.find(p => p.name === name);
     if (action === "apply") {
-      if (!match) { setStatus(label("Profile not found|Profil bulunamadı"), true); return; }
+      if (!match) { setStatus(t("managerProfileNotFound"), true); return; }
       applySettings(cleanOptions(match.options));
       refresh();
       refreshEstimate();
       form.dispatchEvent(new Event("change"));
-      setStatus(label("Profile applied|Profil uygulandı"));
+      setStatus(t("managerProfileApplied"));
       return;
     }
     const rest = profiles.filter(p => p.name !== name);
@@ -219,37 +216,37 @@
       rest.push({ name, options: cleanOptions(currentOptions()) });
       rest.sort((a, b) => a.name.localeCompare(b.name));
       await local.set({ profiles: rest });
-      setStatus(label("Profile saved|Profil kaydedildi"));
+      setStatus(t("managerProfileSaved"));
       return;
     }
-    if (!match) { setStatus(label("Profile not found|Profil bulunamadı"), true); return; }
+    if (!match) { setStatus(t("managerProfileNotFound"), true); return; }
     await local.set({ profiles: rest });
     $("#profile").value = "";
-    setStatus(label("Profile deleted|Profil silindi"));
+    setStatus(t("managerProfileDeleted"));
   });
 
   on("#clear-history", async () => {
     await local.remove("history");
-    setStatus(label("History cleared|Geçmiş temizlendi"));
+    setStatus(t("managerHistoryCleared"));
   });
 
   on("#schedule", async () => {
     const hours = Number($("#interval").value);
-    if (![0, 24, 168].includes(hours)) throw new Error(label("Invalid schedule interval|Geçersiz zamanlama aralığı"));
+    if (![0, 24, 168].includes(hours)) throw new Error(t("managerInvalidSchedule"));
     if (!hours) {
       await chrome.alarms.clear("backup");
       await local.remove("schedule");
-      setStatus(label("Schedule cancelled|Zamanlama iptal edildi"));
+      setStatus(t("managerScheduleCancelled"));
       return;
     }
     const options = cleanOptions(currentOptions());
     const kind = pageKind(tab);
     const isDomSite = kind === "aimode" || kind === "antigravity" || kind === "gemini";
     if (!hasList(kind) || isDomSite || options.formats.includes("pdf") || !options.formats.length || options.encrypted || options.saveMode === "folder")
-      throw new Error(label("Choose a supported API site (not a DOM-captured site) and ZIP without PDF or password.|API destekli bir site (DOM yakalama sitesi değil) ve PDF içermeyen parolasız ZIP seç."));
+      throw new Error(t("managerScheduleInvalidSite"));
     await local.set({ schedule: { hours, host: new URL(tab.url).hostname, options } });
     await chrome.alarms.create("backup", { periodInMinutes: hours * 60 });
-    setStatus(label("Schedule saved|Zamanlama kaydedildi"));
+    setStatus(t("managerScheduleSaved"));
   });
 
   chrome.storage.onChanged.addListener(changes => {

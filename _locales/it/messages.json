@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Modello per una singola chat: title, date, site e id tra parentesi graffe. Vuoto: titolo e ID."
+  },
+  "pdfLayout": {
+    "message": "Layout PDF"
+  },
+  "pdfStyleCompact": {
+    "message": "Compatto"
+  },
+  "pdfStyleBook": {
+    "message": "Libro"
+  },
+  "managerTitle": {
+    "message": "Gestore download"
+  },
+  "managerPreview": {
+    "message": "Anteprima"
+  },
+  "managerResume": {
+    "message": "Riprendi"
+  },
+  "managerRetry": {
+    "message": "Riprova falliti"
+  },
+  "managerPartMB": {
+    "message": "Dimensione ZIP per parte (MiB)"
+  },
+  "managerTags": {
+    "message": "Tag (separati da virgola)"
+  },
+  "managerMask": {
+    "message": "Maschera chiavi, email e telefoni comuni (senza allegati)"
+  },
+  "managerMaskScope": {
+    "message": "Solo basato su pattern: maschera email, chiavi/token API e numeri comuni. Non rileva nomi, indirizzi o segreti personalizzati. Allegati e galleria disattivati. Controlla l’output prima di condividere."
+  },
+  "managerEncrypted": {
+    "message": "Proteggi ZIP con password (.csi)"
+  },
+  "managerPassword": {
+    "message": "Password (12+ caratteri, non salvata)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Apri archivio crittografato"
+  },
+  "managerUnlock": {
+    "message": "Decripta ZIP"
+  },
+  "managerLocalJson": {
+    "message": "Importa JSON locale (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Converti e scarica localmente"
+  },
+  "managerCandidateSite": {
+    "message": "Acquisizione opzionale (chiede il permesso solo per il sito scelto)"
+  },
+  "managerCandidateExport": {
+    "message": "Consenti ed esporta chat aperta"
+  },
+  "managerProfileName": {
+    "message": "Nome profilo"
+  },
+  "managerSave": {
+    "message": "Salva"
+  },
+  "managerApply": {
+    "message": "Applica"
+  },
+  "managerDelete": {
+    "message": "Elimina"
+  },
+  "managerScheduleLabel": {
+    "message": "ZIP completo automatico dalla scheda aperta di questo sito"
+  },
+  "managerScheduleOff": {
+    "message": "Disattivato"
+  },
+  "managerScheduleDaily": {
+    "message": "Giornaliero"
+  },
+  "managerScheduleWeekly": {
+    "message": "Settimanale"
+  },
+  "managerScheduleSet": {
+    "message": "Salva pianificazione"
+  },
+  "managerScheduleConstraints": {
+    "message": "Richiede una scheda aperta con accesso su un sito con elenco supportato. Solo ZIP; nessuna cartella, PDF o password. Nessun token salvato e nessuna scheda aperta."
+  },
+  "managerHistory": {
+    "message": "Cronologia"
+  },
+  "managerClearHistory": {
+    "message": "Cancella cronologia"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · Esporta / Alt+Shift+P · Pausa"
+  },
+  "managerPause": {
+    "message": "Pausa"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Inserisci prima la password dell’archivio."
+  },
+  "managerNone": {
+    "message": "Nessuno"
+  },
+  "managerEstimate": {
+    "message": "Stima approssimativa (esclusi file)"
+  },
+  "managerMessagesWord": {
+    "message": "messaggi"
+  },
+  "managerMasked": {
+    "message": "Mascherato"
+  },
+  "managerNoMatchingItems": {
+    "message": "Nessun elemento corrispondente"
+  },
+  "managerNoJob": {
+    "message": "Nessuna attività corrispondente"
+  },
+  "managerEnterPassword": {
+    "message": "Inserisci la password e scarica"
+  },
+  "managerHistoryEmpty": {
+    "message": "Nessuna cronologia"
+  },
+  "managerHistoryDone": {
+    "message": "Successo"
+  },
+  "managerHistoryPartial": {
+    "message": "Parziale"
+  },
+  "managerHistoryError": {
+    "message": "Errore"
+  },
+  "managerHistoryCancelled": {
+    "message": "Annullato"
+  },
+  "managerHistoryNoTab": {
+    "message": "Nessuna scheda aperta"
+  },
+  "managerHistorySkipped": {
+    "message": "Saltato"
+  },
+  "managerNoSchedule": {
+    "message": "Nessuna pianificazione attiva"
+  },
+  "managerProfileNotFound": {
+    "message": "Profilo non trovato"
+  },
+  "managerProfileApplied": {
+    "message": "Profilo applicato"
+  },
+  "managerProfileSaved": {
+    "message": "Profilo salvato"
+  },
+  "managerProfileDeleted": {
+    "message": "Profilo eliminato"
+  },
+  "managerHistoryCleared": {
+    "message": "Cronologia cancellata"
+  },
+  "managerInvalidSchedule": {
+    "message": "Intervallo di pianificazione non valido"
+  },
+  "managerScheduleCancelled": {
+    "message": "Pianificazione annullata"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "Scegli un sito API supportato (non DOM) e ZIP senza PDF o password."
+  },
+  "managerScheduleSaved": {
+    "message": "Pianificazione salvata"
+  },
+  "providerAttachNote": {
+    "message": "Gli allegati HTTPS diretti vengono tentati senza credenziali cross-origin; gli elementi protetti o solo metadati sono segnalati."
+  },
+  "errEncryptionReq": {
+    "message": "La crittografia richiede una password di 12+ caratteri, modalità ZIP e nessun PDF."
+  },
+  "errFolderUnsupported": {
+    "message": "La modalità cartella non è supportata in questo flusso; scegli ZIP o file singolo."
+  },
+  "errPdfUnsupported": {
+    "message": "La stampa PDF non è supportata in questo flusso; deseleziona PDF."
+  },
+  "errPasswordLength": {
+    "message": "La crittografia richiede una password di almeno 12 caratteri."
+  },
+  "errEmptyExport": {
+    "message": "L’esportazione non ha prodotto file."
+  },
+  "errInvalidCandidate": {
+    "message": "Selezione sito opzionale non valida."
+  },
+  "errCandidateDenied": {
+    "message": "Permesso negato per $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "La scheda attiva non corrisponde all’URL/percorso di $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "Nessun messaggio leggibile trovato nella pagina $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "Nessun elenco chat trovato. Assicurati che la barra laterale sia aperta."
+  },
+  "errCannotOpenChat": {
+    "message": "Impossibile aprire la chat selezionata nella pagina."
   }
 }

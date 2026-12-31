@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT, CSV veya JSON olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity](#toplu-indirme-destekleyen-diğer-siteler)'yi (toplu indirme ile), [Gemini, Google AI Mode ve Antigravity](#sayfadan-okunan-siteler)'yi (açık konuşma) destekler. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
+Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT, CSV, JSON, EPUB, JSONL, Notion paketi, Prompts veya Code olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity](#toplu-indirme-destekleyen-diğer-siteler)'yi (toplu indirme ve güvenli doğrudan HTTPS ek denemeleriyle), [Gemini, Google AI Mode ve Antigravity](#sayfadan-okunan-siteler)'yi (açık konuşma ve toplu DOM yakalama) destekler. Ayrıca `optional_host_permissions` ile Copilot, Google AI Studio, Poe, HuggingChat `/chat`, OpenRouter `/chat` ve Kimi için isteğe bağlı yakalama ve AI Studio / OpenRouter için çevrimdışı yerel JSON içe aktarma bulunur. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
 
 ![Yan panel](store/screenshot-1-tr.png)
 
@@ -69,8 +69,10 @@ Yan panel dışında iki yol daha var:
 |---|---|
 | Markdown | Formüller `$…$` / `$$…$$` olarak, kaynaklar dipnot (`[^1]`) olarak yazılır. |
 | HTML | ChatGPT görünümündedir. Formüller MathML ile çizilir, kod kopyalanabilir. Toplu dışa aktarmada `index.html` oluşturulur; sol panelde tüm sohbetler ve arama bulunur. |
-| PDF | Yeni sekmede yazdırma penceresi açılır; hedef olarak **PDF olarak kaydet**'i seçin. Görseller gömülüdür, sunucu kullanılmaz. Birden çok sohbet tek PDF'e girer, her biri yeni sayfada başlar. |
+| PDF | Yeni sekmede yazdırma penceresi açılır (Standart, Sıkı, Kitap düzeni); hedef olarak **PDF olarak kaydet**'i seçin. Görseller gömülüdür, sunucu kullanılmaz. Birden çok sohbet tek PDF'e girer, her biri yeni sayfada başlar. |
 | Word (.docx) | Başlıklar, listeler, tablolar, kod, bağlantılar ve görseller dahildir. Formüller LaTeX metni olarak yazılır. |
+| EPUB / JSONL / Notion / Prompts / Code | Geçerli EPUB e-kitap, satır başına JSONL mesajı, Notion içe aktarma paketi, yalnız kullanıcı soruları (Prompts) ve güvenli kod dosyaları çıkarımı. |
+| İndirme yöneticisi ve gizlilik | Önizleme/tahmin, duraklat/devam et/hatalıları tekrarla, parçalı ZIP hedef boyutu (MiB), profiller, geçmiş, isteğe bağlı zamanlanmış ZIP yedek (`alarms`; yalnız açık API sekmesi), kalıp tabanlı maskeleme (ad/adres/özel sırları algılamaz, çıktıyı kontrol edin) ve Web Crypto parolalı `.csi` arşivleri. |
 | CSV | Her mesaj bir satır (Excel ile açılır). |
 | İçindekiler ekle | Sorularınızın listesini belgenin başına koyar (Markdown, HTML, TXT, PDF, Word). |
 | Dosya adı (Gelişmiş) | Tek sohbet için kalıp: `{title}`, `{date}`, `{site}`, `{id}`. |
@@ -112,7 +114,9 @@ Arayüz tarayıcı diline göre seçilir: Türkçe, English, Deutsch, Español, 
 
 ## Gizlilik
 
-Hiçbir veri toplanmaz. Eklenti yalnızca desteklenen sitelerde, siz istediğinizde çalışır ve tarayıcınızdan doğrudan o sitenin kendisiyle konuşur. 3.x sürümünden güncellemede yeni site izinleri onaylanana kadar Chrome eklentiyi devre dışı bırakır. Ayrıntılar: [PRIVACY.md](PRIVACY.md) (İngilizce).
+Hiçbir veri toplanmaz. Eklenti yalnızca desteklenen sitelerde, siz istediğinizde çalışır ve tarayıcınızdan doğrudan o sitenin kendisiyle konuşur. `alarms` izni yalnız isteğe bağlı zamanlanmış ZIP yedekleri (açık, oturum açılmış API sekmesi gerekir) içindir; `optional_host_permissions` kapsamındaki sitelere yalnız siz "İzin ver ve açık sohbeti indir" düğmesine bastığınızda tek site bazında izin istenir. 3.x sürümünden güncellemede yeni site izinleri onaylanana kadar Chrome eklentiyi devre dışı bırakır. Ayrıntılar: [PRIVACY.md](PRIVACY.md) (İngilizce).
+
+Testler gerçek hesap verisi kullanmadan taklit (mock) sayfalar ve API'lerle çalışır; geçici sertifika ve Chrome profili özel bir geçici dizinde tutulmalıdır. Canlı site davranışları (ChatGPT dışındaki siteler ve isteğe bağlı adaylar) CI testlerinde doğrulanmaz.
 
 ## Geliştirme
 

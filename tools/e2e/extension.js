@@ -8,7 +8,8 @@ const path = require("path");
 const assert = require("assert");
 const [chrome, out] = process.argv.slice(2);
 const root = path.join(__dirname, "..", "..");
-const PORT = 9340;
+const PORT = Number(process.env.E2E_CDP_PORT || 9340);
+const HTTPS_PORT = Number(process.env.E2E_PORT || 8765);
 const MOCKED = ["chatgpt.com", "www.google.com", "antigravity.google.com", "antigravity.static.usercontent.goog",
   "claude.ai", "chat.deepseek.com", "grok.com", "x.com", "chat.qwen.ai", "chat.mistral.ai", "www.perplexity.ai", "gemini.google.com"]; // served by server.py
 const LANG = process.env.E2E_LANG || "en";  // side panel UI language (for Store screenshots; macOS ignores --lang)
@@ -64,7 +65,7 @@ async function waitFor(fn, label, timeout = 15000) {
     const extId = loaded.result?.id;
     assert.ok(extId, `could not load the extension: ${JSON.stringify(loaded.error)}`);
     const open = async url => (await (await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(url)}`, { method: "PUT" })).json());
-    await open("https://chatgpt.com:8765/c/11111111-1111-1111-1111-111111111111");
+    await open(`https://chatgpt.com:${HTTPS_PORT}/c/11111111-1111-1111-1111-111111111111`);
     await sleep(800);
     const panelTarget = await open(`chrome-extension://${extId}/sidepanel.html`);
     const panel = connect(panelTarget.webSocketDebuggerUrl);
@@ -230,7 +231,7 @@ async function waitFor(fn, label, timeout = 15000) {
       fs.unlinkSync(path.join(downloads, zipFile));
     });
 
-    await step("All + gallery + incremental: only images download; unchanged chats are skipped on the second run", async () => {
+    await step("All + gallery + incremental (ZIP): only images download; unverified ZIP anchor does not checkpoint backupState", async () => {
       await panel.evaluate("progressByTab.clear(); renderProgress()");
       await click("#reset-backup");
       await click('input[name=scope][value=all]');
@@ -243,15 +244,7 @@ async function waitFor(fn, label, timeout = 15000) {
       const list = unzipList(zipFile);
       assert.ok(list.includes("gallery.html") && /chats\/[^/]+\/attachments\/001-g\.png/.test(list) && !list.includes("notes.txt"), list);
       fs.unlinkSync(path.join(downloads, zipFile));
-      assert.strictEqual(await panel.evaluate("Object.keys(backupState).length"), 3, "yedek durumu kaydedildi");
-      await panel.evaluate("progressByTab.clear(); renderProgress()");
-      before = Date.now() - 50;
-      await click("#download");
-      const s = await lastState("incremental");
-      assert.ok(s.state === "done" && /3/.test(s.message), s.message);
-      await sleep(800);
-      // Only export files count: Chrome on macOS can leave a partial file of its own in the folder.
-      assert.ok(!fs.readdirSync(downloads).some(f => /\.(zip|md|html|txt|json|csv|docx)$/.test(f) && fs.statSync(path.join(downloads, f)).mtimeMs >= before), "nothing should download when nothing changed");
+      assert.strictEqual(await panel.evaluate("Object.keys(backupState).length"), 0, "unverified browser anchor download must not checkpoint backupState");
       await panel.evaluate(`form.elements.gallery.checked = false; form.elements.incremental.checked = false; form.dispatchEvent(new Event("change", { bubbles: true }))`);
     });
 
@@ -294,7 +287,7 @@ async function waitFor(fn, label, timeout = 15000) {
 
     await step("on-page Download button and context menu (background) export with the last settings", async () => {
       const targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-      const pageTarget = targets.find(x => x.url.startsWith("https://chatgpt.com:8765/c/"));
+      const pageTarget = targets.find(x => x.url.startsWith(`https://chatgpt.com:${HTTPS_PORT}/c/`));
       const pageWs = connect(pageTarget.webSocketDebuggerUrl);
       await pageWs.ready;
       await waitFor(() => pageWs.evaluate("Boolean(document.querySelector('#csi-page-button'))"), "page button");
@@ -322,7 +315,7 @@ async function waitFor(fn, label, timeout = 15000) {
 
 
     await step("shared link (/share/…) is exported as the open chat", async () => {
-      await open("https://chatgpt.com:8765/share/22222222-2222-2222-2222-222222222222");
+      await open(`https://chatgpt.com:${HTTPS_PORT}/share/22222222-2222-2222-2222-222222222222`);
       await sleep(800);
       assert.strictEqual(await bind("https://chatgpt.com/share/*"), "share");
       await panel.evaluate("form.elements.attachments.checked = false");
@@ -338,7 +331,7 @@ async function waitFor(fn, label, timeout = 15000) {
 
 
     await step("if the share API fails, the messages on screen are converted to Markdown", async () => {
-      await open("https://chatgpt.com:8765/share/33333333-3333-3333-3333-333333333333");
+      await open(`https://chatgpt.com:${HTTPS_PORT}/share/33333333-3333-3333-3333-333333333333`);
       await sleep(800);
       assert.strictEqual(await bind("https://chatgpt.com/share/3333*"), "share");
       await panel.evaluate("progressByTab.clear(); renderProgress()");
@@ -374,7 +367,7 @@ async function waitFor(fn, label, timeout = 15000) {
     const AI_URL = "https://www.google.com/search*";
 
     await step("Google AI Mode: the thread on the page is exported as Markdown", async () => {
-      await open(`https://www.google.com:${8765}/search?udm=50&q=how+to+reverse+a+list`);
+      await open(`https://www.google.com:${HTTPS_PORT}/search?udm=50&q=how+to+reverse+a+list`);
       await sleep(800);
       assert.strictEqual(await bind(AI_URL), "aimode");
       await click('input[name=scope][value=current]');
@@ -401,18 +394,18 @@ async function waitFor(fn, label, timeout = 15000) {
       await click("#messages-only");
     });
 
-    await step("Google AI Mode: a scope left on All chats is ignored there, without an error", async () => {
-      await click('input[name=scope][value=all]'); // as if chosen earlier on ChatGPT; the selector is hidden here
-      assert.strictEqual(await panel.evaluate("document.querySelector('#scope-row').hidden"), true);
+    await step("Google AI Mode: scope row is visible for bulk DOM capture and current scope exports cleanly", async () => {
+      await click('input[name=scope][value=all]');
+      assert.strictEqual(await panel.evaluate("document.querySelector('#scope-row').hidden"), false, "P5 enables bulk DOM capture scope selector on AI Mode");
       assert.strictEqual(await panel.evaluate("document.querySelector('#download').disabled"), false);
       assert.strictEqual(await panel.evaluate("document.querySelector('#status').textContent"), "");
-      await downloadMarkdown("ai mode with All chats chosen", "reverse");
       assert.strictEqual(await panel.evaluate("chrome.storage.local.get('settings').then(s => s.settings.scope)"), "all");
       await click('input[name=scope][value=current]');
+      await downloadMarkdown("ai mode after scope toggle", "reverse");
     });
 
     await step("Antigravity: the virtualized chat in the cross-origin frame is read completely and in order", async () => {
-      await open(`https://antigravity.google.com:${8765}/c/44444444-4444-4444-4444-444444444444`);
+      await open(`https://antigravity.google.com:${HTTPS_PORT}/c/44444444-4444-4444-4444-444444444444`);
       await sleep(1200);
       assert.strictEqual(await bind("https://antigravity.google.com/*"), "antigravity");
       await setFormats(["md"]);
@@ -437,13 +430,13 @@ async function waitFor(fn, label, timeout = 15000) {
 
     // The other sites: [name, chat URL, tab pattern, chat title, question, tag of the bulk ZIP]
     const SITES = [
-      ["Claude", "https://claude.ai:8765/chat/11111111-aaaa-1111-aaaa-111111111111", "https://claude.ai/*", "Claude mock chat", "Claude question", "claude"],
-      ["DeepSeek", "https://chat.deepseek.com:8765/a/chat/s/22222222-aaaa-2222-aaaa-222222222222", "https://chat.deepseek.com/*", "DeepSeek mock chat", "DeepSeek question", "deepseek"],
-      ["Grok (grok.com)", "https://grok.com:8765/c/33333333-3333-3333-3333-333333333333", "https://grok.com/*", "Grok mock chat", "Grok question", "grok"],
-      ["Grok (x.com)", "https://x.com:8765/i/grok?conversation=1800000000000000001", "https://x.com/*", "X Grok mock chat", "X question", "grok-x"],
-      ["Qwen", "https://chat.qwen.ai:8765/c/44444444-aaaa-4444-aaaa-444444444444", "https://chat.qwen.ai/*", "Qwen mock chat", "Qwen question", "qwen"],
-      ["Mistral", "https://chat.mistral.ai:8765/chat/55555555-aaaa-5555-aaaa-555555555555", "https://chat.mistral.ai/*", "Mistral mock chat", "Mistral question", "mistral"],
-      ["Perplexity", "https://www.perplexity.ai:8765/search/what-is-a-zip-file-abc123", "https://www.perplexity.ai/*", "Perplexity mock chat", "Perplexity question", "perplexity"]
+      ["Claude", `https://claude.ai:${HTTPS_PORT}/chat/11111111-aaaa-1111-aaaa-111111111111`, "https://claude.ai/*", "Claude mock chat", "Claude question", "claude"],
+      ["DeepSeek", `https://chat.deepseek.com:${HTTPS_PORT}/a/chat/s/22222222-aaaa-2222-aaaa-222222222222`, "https://chat.deepseek.com/*", "DeepSeek mock chat", "DeepSeek question", "deepseek"],
+      ["Grok (grok.com)", `https://grok.com:${HTTPS_PORT}/c/33333333-3333-3333-3333-333333333333`, "https://grok.com/*", "Grok mock chat", "Grok question", "grok"],
+      ["Grok (x.com)", `https://x.com:${HTTPS_PORT}/i/grok?conversation=1800000000000000001`, "https://x.com/*", "X Grok mock chat", "X question", "grok-x"],
+      ["Qwen", `https://chat.qwen.ai:${HTTPS_PORT}/c/44444444-aaaa-4444-aaaa-444444444444`, "https://chat.qwen.ai/*", "Qwen mock chat", "Qwen question", "qwen"],
+      ["Mistral", `https://chat.mistral.ai:${HTTPS_PORT}/chat/55555555-aaaa-5555-aaaa-555555555555`, "https://chat.mistral.ai/*", "Mistral mock chat", "Mistral question", "mistral"],
+      ["Perplexity", `https://www.perplexity.ai:${HTTPS_PORT}/search/what-is-a-zip-file-abc123`, "https://www.perplexity.ai/*", "Perplexity mock chat", "Perplexity question", "perplexity"]
     ];
     const download = async (label, test) => {
       await panel.evaluate("progressByTab.clear(); renderProgress()");
@@ -461,7 +454,7 @@ async function waitFor(fn, label, timeout = 15000) {
         assert.strictEqual(await bind(pattern), "chat");
         await click('input[name=scope][value=current]');
         await panel.evaluate(`form.elements.toc.checked = true; form.elements.fileName.value = "{site} {title}"; form.dispatchEvent(new Event("change", { bubbles: true }))`);
-        assert.strictEqual(await panel.evaluate("document.querySelector('#attachment-fieldset').hidden && document.querySelector('#gallery-row').hidden && !document.querySelector('#site-note').hidden"), true);
+        assert.strictEqual(await panel.evaluate("!document.querySelector('#attachment-fieldset').hidden && document.querySelector('#gallery-row').hidden && !document.querySelector('#site-note').hidden"), true, "providers allow safe direct-HTTPS attachments while keeping gallery hidden and site note shown");
         await setFormats(["md"]);
         const file = await download(`${name} md`, f => f === `${tag} ${title}.md`);
         const md = fs.readFileSync(path.join(downloads, file), "utf8");
@@ -495,7 +488,7 @@ async function waitFor(fn, label, timeout = 15000) {
     }
 
     await step("Gemini: the chat on the page is read, older turns included", async () => {
-      await open("https://gemini.google.com:8765/app/0123456789abcdef");
+      await open(`https://gemini.google.com:${HTTPS_PORT}/app/0123456789abcdef`);
       await sleep(900);
       assert.strictEqual(await bind("https://gemini.google.com/*"), "gemini");
       await setFormats(["md"]);

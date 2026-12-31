@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Pattern for a single chat: title, date, site and id in curly braces. Empty uses title and ID."
+  },
+  "pdfLayout": {
+    "message": "PDF layout"
+  },
+  "pdfStyleCompact": {
+    "message": "Compact"
+  },
+  "pdfStyleBook": {
+    "message": "Book"
+  },
+  "managerTitle": {
+    "message": "Download manager"
+  },
+  "managerPreview": {
+    "message": "Preview"
+  },
+  "managerResume": {
+    "message": "Resume"
+  },
+  "managerRetry": {
+    "message": "Retry failed"
+  },
+  "managerPartMB": {
+    "message": "ZIP target per part (MiB)"
+  },
+  "managerTags": {
+    "message": "Tags (comma separated)"
+  },
+  "managerMask": {
+    "message": "Mask common secrets, emails and phones (no attachments)"
+  },
+  "managerMaskScope": {
+    "message": "Pattern-based only: masks common emails, API keys/tokens and phone numbers. Does not detect names, addresses or arbitrary secrets. Attachments and gallery are disabled when masking is enabled. Review output before sharing."
+  },
+  "managerEncrypted": {
+    "message": "Password-protect ZIP (.csi)"
+  },
+  "managerPassword": {
+    "message": "Password (12+ characters, not saved)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Open encrypted archive"
+  },
+  "managerUnlock": {
+    "message": "Decrypt ZIP"
+  },
+  "managerLocalJson": {
+    "message": "Import local JSON (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Convert & download locally"
+  },
+  "managerCandidateSite": {
+    "message": "Optional site capture (asks permission only for selected site)"
+  },
+  "managerCandidateExport": {
+    "message": "Grant & export open chat"
+  },
+  "managerProfileName": {
+    "message": "Profile name"
+  },
+  "managerSave": {
+    "message": "Save"
+  },
+  "managerApply": {
+    "message": "Apply"
+  },
+  "managerDelete": {
+    "message": "Delete"
+  },
+  "managerScheduleLabel": {
+    "message": "Automatic full ZIP from this site’s open tab"
+  },
+  "managerScheduleOff": {
+    "message": "Off"
+  },
+  "managerScheduleDaily": {
+    "message": "Daily"
+  },
+  "managerScheduleWeekly": {
+    "message": "Weekly"
+  },
+  "managerScheduleSet": {
+    "message": "Set schedule"
+  },
+  "managerScheduleConstraints": {
+    "message": "Requires an open signed-in tab on a supported list site. ZIP only; no folder, PDF or password. No tokens are saved and no tabs are opened."
+  },
+  "managerHistory": {
+    "message": "History"
+  },
+  "managerClearHistory": {
+    "message": "Clear history"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · Export / Alt+Shift+P · Pause"
+  },
+  "managerPause": {
+    "message": "Pause"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Enter the archive password first."
+  },
+  "managerNone": {
+    "message": "None"
+  },
+  "managerEstimate": {
+    "message": "Approximate estimate (excluding files)"
+  },
+  "managerMessagesWord": {
+    "message": "messages"
+  },
+  "managerMasked": {
+    "message": "Masked"
+  },
+  "managerNoMatchingItems": {
+    "message": "No matching items"
+  },
+  "managerNoJob": {
+    "message": "No matching job"
+  },
+  "managerEnterPassword": {
+    "message": "Enter password and download"
+  },
+  "managerHistoryEmpty": {
+    "message": "No history yet"
+  },
+  "managerHistoryDone": {
+    "message": "Success"
+  },
+  "managerHistoryPartial": {
+    "message": "Partial"
+  },
+  "managerHistoryError": {
+    "message": "Error"
+  },
+  "managerHistoryCancelled": {
+    "message": "Cancelled"
+  },
+  "managerHistoryNoTab": {
+    "message": "No open tab"
+  },
+  "managerHistorySkipped": {
+    "message": "Skipped"
+  },
+  "managerNoSchedule": {
+    "message": "No active schedule"
+  },
+  "managerProfileNotFound": {
+    "message": "Profile not found"
+  },
+  "managerProfileApplied": {
+    "message": "Profile applied"
+  },
+  "managerProfileSaved": {
+    "message": "Profile saved"
+  },
+  "managerProfileDeleted": {
+    "message": "Profile deleted"
+  },
+  "managerHistoryCleared": {
+    "message": "History cleared"
+  },
+  "managerInvalidSchedule": {
+    "message": "Invalid schedule interval"
+  },
+  "managerScheduleCancelled": {
+    "message": "Schedule cancelled"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "Choose a supported API site (not a DOM-captured site) and ZIP without PDF or password."
+  },
+  "managerScheduleSaved": {
+    "message": "Schedule saved"
+  },
+  "providerAttachNote": {
+    "message": "Direct HTTPS attachments are attempted without cross-origin credentials; session-gated or metadata-only items are reported."
+  },
+  "errEncryptionReq": {
+    "message": "Encryption requires a 12+ character password, ZIP mode and no PDF format."
+  },
+  "errFolderUnsupported": {
+    "message": "Folder save mode is not supported for this flow; choose ZIP/single file mode."
+  },
+  "errPdfUnsupported": {
+    "message": "PDF print is not supported for this flow; uncheck PDF."
+  },
+  "errPasswordLength": {
+    "message": "Encryption requires a password of at least 12 characters."
+  },
+  "errEmptyExport": {
+    "message": "Export produced no output files."
+  },
+  "errInvalidCandidate": {
+    "message": "Invalid candidate site selection."
+  },
+  "errCandidateDenied": {
+    "message": "Permission denied for $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "Active tab does not match the selected $P1$ URL/path.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "No readable chat messages found on the $P1$ page.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "No chat list found on this page. Make sure the sidebar is open."
+  },
+  "errCannotOpenChat": {
+    "message": "Could not open the selected chat on the page."
   }
 }

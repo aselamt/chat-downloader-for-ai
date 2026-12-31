@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Patrón para un solo chat: title, date, site e id entre llaves. Vacío: título e ID."
+  },
+  "pdfLayout": {
+    "message": "Diseño PDF"
+  },
+  "pdfStyleCompact": {
+    "message": "Compacto"
+  },
+  "pdfStyleBook": {
+    "message": "Libro"
+  },
+  "managerTitle": {
+    "message": "Gestor de descargas"
+  },
+  "managerPreview": {
+    "message": "Vista previa"
+  },
+  "managerResume": {
+    "message": "Reanudar"
+  },
+  "managerRetry": {
+    "message": "Reintentar fallidos"
+  },
+  "managerPartMB": {
+    "message": "Objetivo ZIP por parte (MiB)"
+  },
+  "managerTags": {
+    "message": "Etiquetas (separadas por comas)"
+  },
+  "managerMask": {
+    "message": "Enmascarar claves, correos y teléfonos comunes (sin adjuntos)"
+  },
+  "managerMaskScope": {
+    "message": "Solo basado en patrones: enmascara correos, claves/tokens API y teléfonos comunes. No detecta nombres, direcciones ni secretos propios. Adjuntos y galería se desactivan. Revisa la salida antes de compartir."
+  },
+  "managerEncrypted": {
+    "message": "Proteger ZIP con contraseña (.csi)"
+  },
+  "managerPassword": {
+    "message": "Contraseña (12+ caracteres, no se guarda)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Abrir archivo cifrado"
+  },
+  "managerUnlock": {
+    "message": "Descifrar ZIP"
+  },
+  "managerLocalJson": {
+    "message": "Importar JSON local (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Convertir y descargar localmente"
+  },
+  "managerCandidateSite": {
+    "message": "Captura opcional de sitio (solo pide permiso para el sitio elegido)"
+  },
+  "managerCandidateExport": {
+    "message": "Permitir y exportar chat abierto"
+  },
+  "managerProfileName": {
+    "message": "Nombre del perfil"
+  },
+  "managerSave": {
+    "message": "Guardar"
+  },
+  "managerApply": {
+    "message": "Aplicar"
+  },
+  "managerDelete": {
+    "message": "Eliminar"
+  },
+  "managerScheduleLabel": {
+    "message": "ZIP completo automático desde la pestaña abierta de este sitio"
+  },
+  "managerScheduleOff": {
+    "message": "Desactivado"
+  },
+  "managerScheduleDaily": {
+    "message": "Diario"
+  },
+  "managerScheduleWeekly": {
+    "message": "Semanal"
+  },
+  "managerScheduleSet": {
+    "message": "Guardar programación"
+  },
+  "managerScheduleConstraints": {
+    "message": "Requiere una pestaña abierta con sesión iniciada en un sitio de lista compatible. Solo ZIP; sin carpeta, PDF ni contraseña. No se guardan tokens ni se abren pestañas."
+  },
+  "managerHistory": {
+    "message": "Historial"
+  },
+  "managerClearHistory": {
+    "message": "Borrar historial"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · Exportar / Alt+Shift+P · Pausar"
+  },
+  "managerPause": {
+    "message": "Pausar"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Introduce primero la contraseña del archivo."
+  },
+  "managerNone": {
+    "message": "Ninguno"
+  },
+  "managerEstimate": {
+    "message": "Estimación aproximada (sin archivos)"
+  },
+  "managerMessagesWord": {
+    "message": "mensajes"
+  },
+  "managerMasked": {
+    "message": "Enmascarado"
+  },
+  "managerNoMatchingItems": {
+    "message": "No hay elementos coincidentes"
+  },
+  "managerNoJob": {
+    "message": "No hay tarea coincidente"
+  },
+  "managerEnterPassword": {
+    "message": "Introduce la contraseña y descarga"
+  },
+  "managerHistoryEmpty": {
+    "message": "Aún no hay historial"
+  },
+  "managerHistoryDone": {
+    "message": "Éxito"
+  },
+  "managerHistoryPartial": {
+    "message": "Parcial"
+  },
+  "managerHistoryError": {
+    "message": "Error"
+  },
+  "managerHistoryCancelled": {
+    "message": "Cancelado"
+  },
+  "managerHistoryNoTab": {
+    "message": "Sin pestaña abierta"
+  },
+  "managerHistorySkipped": {
+    "message": "Omitido"
+  },
+  "managerNoSchedule": {
+    "message": "Sin programación activa"
+  },
+  "managerProfileNotFound": {
+    "message": "Perfil no encontrado"
+  },
+  "managerProfileApplied": {
+    "message": "Perfil aplicado"
+  },
+  "managerProfileSaved": {
+    "message": "Perfil guardado"
+  },
+  "managerProfileDeleted": {
+    "message": "Perfil eliminado"
+  },
+  "managerHistoryCleared": {
+    "message": "Historial borrado"
+  },
+  "managerInvalidSchedule": {
+    "message": "Intervalo de programación inválido"
+  },
+  "managerScheduleCancelled": {
+    "message": "Programación cancelada"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "Elige un sitio API compatible (no captura DOM) y ZIP sin PDF ni contraseña."
+  },
+  "managerScheduleSaved": {
+    "message": "Programación guardada"
+  },
+  "providerAttachNote": {
+    "message": "Se intentan adjuntos HTTPS directos sin credenciales entre orígenes; los elementos con sesión o solo metadatos se informan."
+  },
+  "errEncryptionReq": {
+    "message": "El cifrado requiere una contraseña de 12+ caracteres, modo ZIP y sin PDF."
+  },
+  "errFolderUnsupported": {
+    "message": "El modo carpeta no es compatible en este flujo; elige ZIP o archivo único."
+  },
+  "errPdfUnsupported": {
+    "message": "La impresión PDF no es compatible en este flujo; desmarca PDF."
+  },
+  "errPasswordLength": {
+    "message": "El cifrado requiere una contraseña de al menos 12 caracteres."
+  },
+  "errEmptyExport": {
+    "message": "La exportación no generó archivos."
+  },
+  "errInvalidCandidate": {
+    "message": "Selección de sitio opcional inválida."
+  },
+  "errCandidateDenied": {
+    "message": "Permiso denegado para $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "La pestaña activa no coincide con la URL/ruta de $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "No se encontraron mensajes legibles en la página de $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "No se encontró una lista de chats en esta página. Asegúrate de abrir la barra lateral."
+  },
+  "errCannotOpenChat": {
+    "message": "No se pudo abrir el chat seleccionado en la página."
   }
 }

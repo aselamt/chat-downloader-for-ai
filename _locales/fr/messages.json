@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Modèle pour une discussion : title, date, site et id entre accolades. Vide : titre et identifiant."
+  },
+  "pdfLayout": {
+    "message": "Mise en page PDF"
+  },
+  "pdfStyleCompact": {
+    "message": "Compact"
+  },
+  "pdfStyleBook": {
+    "message": "Livre"
+  },
+  "managerTitle": {
+    "message": "Gestionnaire de téléchargement"
+  },
+  "managerPreview": {
+    "message": "Aperçu"
+  },
+  "managerResume": {
+    "message": "Reprendre"
+  },
+  "managerRetry": {
+    "message": "Réessayer les échecs"
+  },
+  "managerPartMB": {
+    "message": "Taille ZIP cible par partie (Mio)"
+  },
+  "managerTags": {
+    "message": "Étiquettes (séparées par des virgules)"
+  },
+  "managerMask": {
+    "message": "Masquer clés, e-mails et téléphones courants (sans pièces jointes)"
+  },
+  "managerMaskScope": {
+    "message": "Basé sur des motifs uniquement : masque e-mails, clés/jetons API et numéros courants. Ne détecte pas noms, adresses ni secrets propres. Pièces jointes et galerie désactivées. Vérifiez avant de partager."
+  },
+  "managerEncrypted": {
+    "message": "Protéger le ZIP par mot de passe (.csi)"
+  },
+  "managerPassword": {
+    "message": "Mot de passe (12+ caractères, non enregistré)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Ouvrir une archive chiffrée"
+  },
+  "managerUnlock": {
+    "message": "Déchiffrer le ZIP"
+  },
+  "managerLocalJson": {
+    "message": "Importer un JSON local (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Convertir et télécharger localement"
+  },
+  "managerCandidateSite": {
+    "message": "Capture optionnelle (permission demandée uniquement pour le site choisi)"
+  },
+  "managerCandidateExport": {
+    "message": "Autoriser et exporter la discussion"
+  },
+  "managerProfileName": {
+    "message": "Nom du profil"
+  },
+  "managerSave": {
+    "message": "Enregistrer"
+  },
+  "managerApply": {
+    "message": "Appliquer"
+  },
+  "managerDelete": {
+    "message": "Supprimer"
+  },
+  "managerScheduleLabel": {
+    "message": "ZIP complet automatique depuis l’onglet ouvert de ce site"
+  },
+  "managerScheduleOff": {
+    "message": "Désactivé"
+  },
+  "managerScheduleDaily": {
+    "message": "Quotidien"
+  },
+  "managerScheduleWeekly": {
+    "message": "Hebdomadaire"
+  },
+  "managerScheduleSet": {
+    "message": "Enregistrer la planification"
+  },
+  "managerScheduleConstraints": {
+    "message": "Nécessite un onglet ouvert connecté sur un site pris en charge. ZIP uniquement ; sans dossier, PDF ni mot de passe. Aucun jeton enregistré et aucun onglet ouvert."
+  },
+  "managerHistory": {
+    "message": "Historique"
+  },
+  "managerClearHistory": {
+    "message": "Effacer l’historique"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · Exporter / Alt+Shift+P · Pause"
+  },
+  "managerPause": {
+    "message": "Pause"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Saisissez d’abord le mot de passe de l’archive."
+  },
+  "managerNone": {
+    "message": "Aucun"
+  },
+  "managerEstimate": {
+    "message": "Estimation approximative (hors fichiers)"
+  },
+  "managerMessagesWord": {
+    "message": "messages"
+  },
+  "managerMasked": {
+    "message": "Masqué"
+  },
+  "managerNoMatchingItems": {
+    "message": "Aucun élément correspondant"
+  },
+  "managerNoJob": {
+    "message": "Aucune tâche correspondante"
+  },
+  "managerEnterPassword": {
+    "message": "Saisissez le mot de passe et téléchargez"
+  },
+  "managerHistoryEmpty": {
+    "message": "Aucun historique"
+  },
+  "managerHistoryDone": {
+    "message": "Succès"
+  },
+  "managerHistoryPartial": {
+    "message": "Partiel"
+  },
+  "managerHistoryError": {
+    "message": "Erreur"
+  },
+  "managerHistoryCancelled": {
+    "message": "Annulé"
+  },
+  "managerHistoryNoTab": {
+    "message": "Aucun onglet ouvert"
+  },
+  "managerHistorySkipped": {
+    "message": "Ignoré"
+  },
+  "managerNoSchedule": {
+    "message": "Aucune planification active"
+  },
+  "managerProfileNotFound": {
+    "message": "Profil introuvable"
+  },
+  "managerProfileApplied": {
+    "message": "Profil appliqué"
+  },
+  "managerProfileSaved": {
+    "message": "Profil enregistré"
+  },
+  "managerProfileDeleted": {
+    "message": "Profil supprimé"
+  },
+  "managerHistoryCleared": {
+    "message": "Historique effacé"
+  },
+  "managerInvalidSchedule": {
+    "message": "Intervalle de planification invalide"
+  },
+  "managerScheduleCancelled": {
+    "message": "Planification annulée"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "Choisissez un site API compatible (hors capture DOM) et un ZIP sans PDF ni mot de passe."
+  },
+  "managerScheduleSaved": {
+    "message": "Planification enregistrée"
+  },
+  "providerAttachNote": {
+    "message": "Les pièces jointes HTTPS directes sont tentées sans identifiants inter-origines ; les éléments protégés ou métadonnées seules sont signalés."
+  },
+  "errEncryptionReq": {
+    "message": "Le chiffrement nécessite un mot de passe de 12+ caractères, le mode ZIP et aucun PDF."
+  },
+  "errFolderUnsupported": {
+    "message": "Le mode dossier n’est pas pris en charge ici ; choisissez ZIP ou fichier unique."
+  },
+  "errPdfUnsupported": {
+    "message": "L’impression PDF n’est pas prise en charge ici ; décochez PDF."
+  },
+  "errPasswordLength": {
+    "message": "Le chiffrement nécessite un mot de passe d’au moins 12 caractères."
+  },
+  "errEmptyExport": {
+    "message": "L’export n’a produit aucun fichier."
+  },
+  "errInvalidCandidate": {
+    "message": "Sélection de site optionnel invalide."
+  },
+  "errCandidateDenied": {
+    "message": "Autorisation refusée pour $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "L’onglet actif ne correspond pas à l’URL/chemin de $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "Aucun message lisible trouvé sur la page $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "Aucune liste de discussions trouvée. Vérifiez que la barre latérale est ouverte."
+  },
+  "errCannotOpenChat": {
+    "message": "Impossible d’ouvrir la discussion sélectionnée sur la page."
   }
 }

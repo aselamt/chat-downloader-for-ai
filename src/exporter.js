@@ -189,9 +189,7 @@
     if (options.encrypted) {
       const pw = typeof options.password === "string" ? options.password : "";
       if (pw.length < 12 || opts.saveMode !== "zip" || opts.formats.includes("pdf")) {
-        return { started: false, error: chrome.i18n.getUILanguage().startsWith("tr")
-          ? "Şifreleme için en az 12 karakterli parola, ZIP modu ve PDF içermeyen biçimler gerekir."
-          : "Encryption requires a 12+ character password, ZIP mode and no PDF format." };
+        return { started: false, error: t("errEncryptionReq") };
       }
     }
     const selection = (Array.isArray(options?.selection) ? options.selection : [])

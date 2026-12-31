@@ -617,5 +617,230 @@
   },
   "fileNameOptionHint": {
     "message": "Padrão para um único chat: title, date, site e id entre chaves. Vazio: título e ID."
+  },
+  "pdfLayout": {
+    "message": "Layout do PDF"
+  },
+  "pdfStyleCompact": {
+    "message": "Compacto"
+  },
+  "pdfStyleBook": {
+    "message": "Livro"
+  },
+  "managerTitle": {
+    "message": "Gerenciador de downloads"
+  },
+  "managerPreview": {
+    "message": "Visualizar"
+  },
+  "managerResume": {
+    "message": "Retomar"
+  },
+  "managerRetry": {
+    "message": "Tentar falhos"
+  },
+  "managerPartMB": {
+    "message": "Meta ZIP por parte (MiB)"
+  },
+  "managerTags": {
+    "message": "Tags (separadas por vírgula)"
+  },
+  "managerMask": {
+    "message": "Mascarar chaves, e-mails e telefones comuns (sem anexos)"
+  },
+  "managerMaskScope": {
+    "message": "Apenas por padrões: mascara e-mails, chaves/tokens de API e telefones comuns. Não detecta nomes, endereços ou segredos específicos. Anexos e galeria são desativados. Revise antes de compartilhar."
+  },
+  "managerEncrypted": {
+    "message": "Proteger ZIP com senha (.csi)"
+  },
+  "managerPassword": {
+    "message": "Senha (12+ caracteres, não salva)"
+  },
+  "managerOpenEncrypted": {
+    "message": "Abrir arquivo criptografado"
+  },
+  "managerUnlock": {
+    "message": "Descriptografar ZIP"
+  },
+  "managerLocalJson": {
+    "message": "Importar JSON local (AI Studio / OpenRouter)"
+  },
+  "managerImportJson": {
+    "message": "Converter e baixar localmente"
+  },
+  "managerCandidateSite": {
+    "message": "Captura opcional (pede permissão só para o site escolhido)"
+  },
+  "managerCandidateExport": {
+    "message": "Permitir e exportar chat aberto"
+  },
+  "managerProfileName": {
+    "message": "Nome do perfil"
+  },
+  "managerSave": {
+    "message": "Salvar"
+  },
+  "managerApply": {
+    "message": "Aplicar"
+  },
+  "managerDelete": {
+    "message": "Excluir"
+  },
+  "managerScheduleLabel": {
+    "message": "ZIP completo automático da aba aberta deste site"
+  },
+  "managerScheduleOff": {
+    "message": "Desativado"
+  },
+  "managerScheduleDaily": {
+    "message": "Diário"
+  },
+  "managerScheduleWeekly": {
+    "message": "Semanal"
+  },
+  "managerScheduleSet": {
+    "message": "Salvar agendamento"
+  },
+  "managerScheduleConstraints": {
+    "message": "Requer uma aba aberta e conectada em um site de lista compatível. Apenas ZIP; sem pasta, PDF ou senha. Nenhum token é salvo e nenhuma aba é aberta."
+  },
+  "managerHistory": {
+    "message": "Histórico"
+  },
+  "managerClearHistory": {
+    "message": "Limpar histórico"
+  },
+  "managerShortcuts": {
+    "message": "Alt+Shift+S · Exportar / Alt+Shift+P · Pausar"
+  },
+  "managerPause": {
+    "message": "Pausar"
+  },
+  "managerErrPasswordFirst": {
+    "message": "Digite primeiro a senha do arquivo."
+  },
+  "managerNone": {
+    "message": "Nenhum"
+  },
+  "managerEstimate": {
+    "message": "Estimativa aproximada (sem arquivos)"
+  },
+  "managerMessagesWord": {
+    "message": "mensagens"
+  },
+  "managerMasked": {
+    "message": "Mascarado"
+  },
+  "managerNoMatchingItems": {
+    "message": "Nenhum item correspondente"
+  },
+  "managerNoJob": {
+    "message": "Nenhuma tarefa correspondente"
+  },
+  "managerEnterPassword": {
+    "message": "Digite a senha e baixe"
+  },
+  "managerHistoryEmpty": {
+    "message": "Sem histórico ainda"
+  },
+  "managerHistoryDone": {
+    "message": "Sucesso"
+  },
+  "managerHistoryPartial": {
+    "message": "Parcial"
+  },
+  "managerHistoryError": {
+    "message": "Erro"
+  },
+  "managerHistoryCancelled": {
+    "message": "Cancelado"
+  },
+  "managerHistoryNoTab": {
+    "message": "Sem aba aberta"
+  },
+  "managerHistorySkipped": {
+    "message": "Ignorado"
+  },
+  "managerNoSchedule": {
+    "message": "Nenhum agendamento ativo"
+  },
+  "managerProfileNotFound": {
+    "message": "Perfil não encontrado"
+  },
+  "managerProfileApplied": {
+    "message": "Perfil aplicado"
+  },
+  "managerProfileSaved": {
+    "message": "Perfil salvo"
+  },
+  "managerProfileDeleted": {
+    "message": "Perfil excluído"
+  },
+  "managerHistoryCleared": {
+    "message": "Histórico limpo"
+  },
+  "managerInvalidSchedule": {
+    "message": "Intervalo de agendamento inválido"
+  },
+  "managerScheduleCancelled": {
+    "message": "Agendamento cancelado"
+  },
+  "managerScheduleInvalidSite": {
+    "message": "Escolha um site de API compatível (não captura DOM) e ZIP sem PDF ou senha."
+  },
+  "managerScheduleSaved": {
+    "message": "Agendamento salvo"
+  },
+  "providerAttachNote": {
+    "message": "Anexos HTTPS diretos são tentados sem credenciais entre origens; itens protegidos ou apenas metadados são relatados."
+  },
+  "errEncryptionReq": {
+    "message": "A criptografia requer senha de 12+ caracteres, modo ZIP e sem PDF."
+  },
+  "errFolderUnsupported": {
+    "message": "O modo pasta não é compatível neste fluxo; escolha ZIP ou arquivo único."
+  },
+  "errPdfUnsupported": {
+    "message": "A impressão em PDF não é compatível neste fluxo; desmarque PDF."
+  },
+  "errPasswordLength": {
+    "message": "A criptografia requer uma senha com pelo menos 12 caracteres."
+  },
+  "errEmptyExport": {
+    "message": "A exportação não gerou arquivos."
+  },
+  "errInvalidCandidate": {
+    "message": "Seleção de site opcional inválida."
+  },
+  "errCandidateDenied": {
+    "message": "Permissão negada para $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateMismatch": {
+    "message": "A aba ativa não corresponde à URL/caminho de $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errCandidateEmpty": {
+    "message": "Nenhuma mensagem legível encontrada na página de $P1$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoChatList": {
+    "message": "Nenhuma lista de chats encontrada. Verifique se a barra lateral está aberta."
+  },
+  "errCannotOpenChat": {
+    "message": "Não foi possível abrir o chat selecionado na página."
   }
 }
