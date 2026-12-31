@@ -1,83 +1,65 @@
 <!doctype html>
-<html lang="en" data-lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy Policy | Chat Downloader for AI</title>
-  <meta name="description" content="Privacy Policy for Chat Downloader for AI Chrome extension. Local-only processing with zero data collection.">
-  <link rel="icon" type="image/png" href="assets/icon32.png">
+  <title>Privacy policy · Chat Downloader for AI</title>
+  <meta name="description" content="How Chat Downloader for AI accesses conversations, uses Chrome permissions and stores local backup information.">
+  <link rel="icon" href="assets/icon32.png">
   <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<a class="skip" href="#main"><span lang="en">Skip to content</span><span lang="tr">İçeriğe geç</span></a>
+<header>
+  <a class="brand" href="index.html"><img src="assets/icon128.png" width="34" height="34" alt="">Chat Downloader for AI</a>
+  <nav><a href="index.html">← <span lang="en">Home</span><span lang="tr">Ana sayfa</span></a></nav>
+  <div class="controls"><button data-lang="en" lang="en">EN</button><button data-lang="tr" lang="tr">TR</button><button id="theme" aria-label="Dark mode">◐</button></div>
+</header>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon128.png" alt="" width="28" height="28">
-        <span>Chat Downloader for AI</span>
-      </a>
+<main id="main" class="policy">
+<small>Chat Downloader for AI · <span lang="en">Updated December 31, 2026</span><span lang="tr">Son güncelleme 31 Aralık 2026</span></small>
+<h1><span lang="en">Privacy policy</span><span lang="tr">Gizlilik politikası</span></h1>
+<p class="lead"><span lang="en">The developer does not receive, store, sell or monetize your chats or usage data. The extension processes your data in Chrome to create files you control. It contains no analytics, tracking or ads.</span><span lang="tr">Geliştirici sohbetlerinizi veya kullanım verilerinizi almaz, saklamaz, satmaz ve bunlardan gelir elde etmez. Eklenti, seçtiğiniz dosyaları oluşturmak için verilerinizi Chrome’da işler. Analiz, izleme veya reklam içermez.</span></p>
+<h2><span lang="en">What the extension reads and why</span><span lang="tr">Eklenti neyi, neden okur?</span></h2>
+<p><span lang="en">When you open a list, preview messages or start an export, the extension may read titles, messages, links, attachments, conversation IDs, dates and project information to filter, display and save your selection. The optional ChatGPT download button is added when the page loads. Adding the button does not start an export.</span><span lang="tr">Liste açtığınızda, mesajları önizlediğinizde veya indirme başlattığınızda eklenti seçiminizi filtrelemek, göstermek ve kaydetmek için başlıkları, mesajları, bağlantıları, ekleri, sohbet kimliklerini, tarihleri ve proje bilgilerini okuyabilir. İsteğe bağlı ChatGPT indirme düğmesi sayfa yüklenirken eklenir. Düğmenin eklenmesi indirme başlatmaz.</span></p>
+<p><span lang="en">If you enable scheduled backups, Chrome can automatically export all chats from a supported open, signed-in tab at the interval you choose. No new tab is opened. Scheduled backups use unencrypted ZIP files. Disable the schedule in the side panel to stop future runs.</span><span lang="tr">Zamanlamayı açarsanız Chrome, belirlediğiniz aralıklarla desteklenen bir hizmetin oturum açılmış sekmesinden tüm sohbetleri otomatik olarak dışa aktarabilir. Yeni sekme açılmaz. Zamanlanmış yedekler şifresiz ZIP dosyalarıdır. Gelecek işlemleri durdurmak için yan panelden zamanlamayı kapatın.</span></p>
+<h2><span lang="en">Sessions and network requests</span><span lang="tr">Oturumlar ve ağ istekleri</span></h2>
+<p><span lang="en">Chrome contacts ChatGPT, Claude, DeepSeek, Grok (including X), Qwen, Mistral or Perplexity directly using your existing session. The extension temporarily reads the ChatGPT access token in memory for requests to chatgpt.com only. Other integrations may use cookies, Claude’s organization ID, X’s security token or site tokens from DeepSeek and Qwen. Authentication values go only to the originating service. The extension never saves them to persistent storage or sends them to the developer.</span><span lang="tr">Chrome mevcut oturumunuzla doğrudan ChatGPT, Claude, DeepSeek, Grok (X dâhil), Qwen, Mistral veya Perplexity’ye bağlanır. Eklenti, ChatGPT erişim anahtarını yalnızca chatgpt.com istekleri için geçici olarak bellekte okur. Diğer entegrasyonlar çerezleri, Claude kuruluş kimliğini, X güvenlik anahtarını veya DeepSeek ve Qwen’in site anahtarlarını kullanabilir. Kimlik doğrulama bilgileri yalnızca ait oldukları hizmete gönderilir. Eklenti bu bilgileri kalıcı olarak kaydetmez veya geliştiriciye göndermez.</span></p>
+<p><span lang="en">Downloading attachments may contact file hosts identified by the provider. Direct cross-origin downloads omit account credentials. Opening exported links or remote images in another viewer may contact their original hosts. No developer server relays these requests.</span><span lang="tr">Ekler indirilirken sağlayıcının belirttiği dosya sunucularına bağlanılabilir. Farklı bir kaynaktan doğrudan dosya indirilirken hesap kimlik bilgileri gönderilmez. Dışa aktarılan bağlantılar veya uzak görseller başka bir uygulamada açılırsa kaynak sunucuya bağlanılabilir. Bu isteklere geliştirici sunucusu aracılık etmez.</span></p>
+<p><span lang="en">For Gemini, Google AI Mode and Antigravity the extension reads the page without extracting login tokens. It may scroll to load messages or open listed chats one by one in the same tab. Navigation can cause the site to load data. Local JSON imports from Google AI Studio or OpenRouter are processed offline in memory.</span><span lang="tr">Gemini, Google AI Mode ve Antigravity’de eklenti oturum anahtarı almadan sayfayı okur. Mesajları yüklemek için sayfayı kaydırabilir veya listedeki sohbetleri aynı sekmede sırayla açabilir. Bu sırada site veri yükleyebilir. Google AI Studio ve OpenRouter’dan seçtiğiniz yerel JSON dosyaları bellekte çevrimdışı işlenir.</span></p>
+<h2 id="permissions"><span lang="en">Chrome permissions</span><span lang="tr">Chrome izinleri</span></h2>
+<ul>
+<li><code>sidePanel</code> — <span lang="en">Shows the export controls.</span><span lang="tr">İndirme seçeneklerini gösterir.</span></li>
+<li><code>scripting</code> — <span lang="en">Runs capture and export code on supported pages.</span><span lang="tr">Desteklenen sayfalarda okuma ve dışa aktarma kodunu çalıştırır.</span></li>
+<li><code>storage</code> — <span lang="en">Keeps preferences and backup records locally.</span><span lang="tr">Ayarları ve yedekleme kayıtlarını cihazda tutar.</span></li>
+<li><code>alarms</code> — <span lang="en">Triggers optional scheduled backups.</span><span lang="tr">İsteğe bağlı zamanlanmış yedekleri başlatır.</span></li>
+<li><code>contextMenus</code> — <span lang="en">Adds a right-click download action.</span><span lang="tr">Sağ tık menüsüne indirme seçeneği ekler.</span></li>
+</ul>
+<p><span lang="en">Site access lets the extension read conversations on the services above. Chrome grants access by host. The www.google.com permission is used for AI Mode, which shares a domain with Search. Access to x.com is for Grok. Antigravity also displays messages in a frame from antigravity.static.usercontent.goog.</span><span lang="tr">Site erişimi yukarıdaki hizmetlerde sohbetlerin okunmasını sağlar. Chrome izinleri alan adına göre verir. www.google.com izni, Arama ile aynı alan adını kullanan AI Mode içindir. x.com izni Grok içindir. Antigravity mesajları ayrıca antigravity.static.usercontent.goog kaynaklı bir çerçevede gösterir.</span></p>
+<p><span lang="en">Copilot, Google AI Studio, Poe, HuggingChat, OpenRouter and Kimi are optional. Access is requested for the selected site when you grant access to export the visible chat. You can review site permissions in Chrome’s extension details.</span><span lang="tr">Copilot, Google AI Studio, Poe, HuggingChat, OpenRouter ve Kimi isteğe bağlıdır. Görünen sohbeti indirmek için izin verdiğinizde yalnızca seçtiğiniz siteye erişim istenir. Site izinlerini Chrome’un uzantı ayrıntılarından inceleyebilirsiniz.</span></p>
+<h2><span lang="en">Files and protection</span><span lang="tr">Dosyalar ve koruma</span></h2>
+<p><span lang="en">Files are generated locally and downloaded or written to a folder you authorize. PDF uses Chrome’s print dialog. KaTeX is bundled for math rendering. Optional masking disables attachments and the gallery and looks for common email, phone and API key patterns. It can miss names, addresses and other secrets. Review files before sharing.</span><span lang="tr">Dosyalar cihazda oluşturulur ve indirilir veya izin verdiğiniz klasöre yazılır. PDF için Chrome’un yazdırma penceresi kullanılır. Matematik gösterimi için KaTeX pakete dâhildir. İsteğe bağlı maskeleme ekleri ve galeriyi kapatır, yaygın e-posta, telefon ve API anahtarı kalıplarını arar. Adları, adresleri ve diğer hassas bilgileri atlayabilir. Paylaşmadan önce dosyaları inceleyin.</span></p>
+<p><span lang="en">Manual password-protected .csi archives use Web Crypto, AES-GCM and a PBKDF2-derived key with a random salt and IV. Choose at least 12 characters. Your password is never saved or transmitted. Ordinary exports and decrypted ZIP files do not have this protection.</span><span lang="tr">Elle oluşturulan parola korumalı .csi arşivleri Web Crypto, AES-GCM, rastgele tuz ve başlangıç vektörü ile PBKDF2’den türetilen bir anahtar kullanır. En az 12 karakter seçin. Parolanız kaydedilmez veya iletilmez. Normal çıktılar ve şifresi çözülmüş ZIP dosyaları bu korumaya sahip değildir.</span></p>
+<h2><span lang="en">Retention and deletion</span><span lang="tr">Saklama ve silme</span></h2>
+<ul>
+<li><span lang="en">Local extension storage retains settings, profiles, schedules, button preferences, selection and retry IDs, and the chosen folder handle until changed or cleared. Conversation bodies are not saved in extension settings.</span><span lang="tr">Yerel eklenti depolaması ayarları, profilleri, zamanlamayı, düğme tercihlerini, seçim ve yeniden deneme kimliklerini ve seçilen klasörün erişim kaydını değiştirilene veya temizlenene kadar tutar. Sohbet metinleri eklenti ayarlarına kaydedilmez.</span></li>
+<li><span lang="en">The history keeps the last 40 backup events (time, host and outcome). Use Clear history in the side panel. Reset backup history separately removes the conversation IDs and update times used for incremental exports.</span><span lang="tr">Geçmişte son 40 yedekleme olayı tutulur (zaman, site ve sonuç). Yan panelde Geçmişi sil’i kullanın. Yedek geçmişini sıfırla seçeneği ise artımlı yedekler için tutulan sohbet kimliklerini ve güncelleme zamanlarını siler.</span></li>
+<li><span lang="en">Select ZIP to stop writing to a folder. Remove the extension from Chrome to clear its local settings and stored folder handle. Downloaded files, including any copies in synced folders, remain until you delete them separately. Removing local files does not delete chats from the original service.</span><span lang="tr">Klasöre yazmayı durdurmak için ZIP’i seçin. Yerel ayarları ve kayıtlı klasör erişim bilgisini temizlemek için eklentiyi Chrome’dan kaldırın. İndirilen dosyalar ve eşitlenen klasörlerdeki kopyalar siz ayrıca silene kadar kalır. Yerel dosyaları silmek kaynak hizmetteki sohbetleri silmez.</span></li>
+</ul>
+<h2><span lang="en">This website and contact</span><span lang="tr">Bu site ve iletişim</span></h2>
+<p><span lang="en">GitHub Pages hosts this website. The site saves your language and theme in browser storage. Clear site data to reset them. GitHub handles visits and issue reports under its </span><span lang="tr">Bu siteyi GitHub Pages barındırır. Dil ve tema seçiminiz tarayıcıda saklanır. Sıfırlamak için site verilerini temizleyin. GitHub ziyaretleri ve bildirimleri kendi </span><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"><span lang="en">privacy statement</span><span lang="tr">gizlilik bildirimi</span></a><span lang="en">.</span><span lang="tr"> kapsamında işler.</span></p>
+<p><a href="https://github.com/aselamt/chat-downloader-for-ai/issues"><span lang="en">Report a problem on GitHub</span><span lang="tr">GitHub’da sorun bildirin</span></a>. <span lang="en">Reports are public. Never post conversations, passwords, tokens or private files.</span><span lang="tr">Bildirimler herkese açıktır. Sohbetlerinizi, parolalarınızı, oturum anahtarlarınızı veya özel dosyalarınızı paylaşmayın.</span></p>
+<p><span lang="en">For general privacy questions, use the public issue tracker. The GitHub identifier below cannot receive email.</span><span lang="tr">Genel gizlilik soruları için herkese açık bildirim sayfasını kullanın. Aşağıdaki GitHub kimliği e-posta alamaz.</span> <code>34881599+aselamt@users.noreply.github.com</code></p>
+</main>
 
-      <div class="header-controls">
-        <a class="btn btn-secondary btn-sm" href="index.html">Back to Home</a>
-        <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false" aria-label="Switch to dark theme">
-          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-          <svg class="icon icon-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
-            <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main id="main" class="container prose">
-    <h1>Privacy Policy</h1>
-    <p class="meta">Last updated: 2026-12-31</p>
-
-    <p><strong>Chat Downloader for AI</strong> (the "Extension") lets you save your conversations from ChatGPT, Claude, Gemini, DeepSeek, Grok (grok.com and x.com), Qwen, Mistral, Perplexity, Google AI Mode, and Antigravity to your own device.</p>
-
-    <h2>Data we collect</h2>
-    <p>None. As the developer, we do not collect, store, sell, or share any data about you or your usage. There is no analytics, advertising, tracking, or remote server.</p>
-
-    <h2>What the Extension does</h2>
-    <ul>
-      <li>Its UI opens in the browser side panel. Export code runs in the open tab only when you start an action: the Download button, the on-page Download button, the right-click menu, or opening a chat list.</li>
-      <li>It fetches conversations and attachments through your browser using the account you are already signed in to. Requests go directly from your browser to the supported site and never pass through any server of ours.</li>
-      <li>On Gemini, Google AI Mode, and Antigravity, it reads the conversation shown on the page when you start an export. It uses no login token and sends no requests of its own.</li>
-      <li>Optional site capture (Copilot, Google AI Studio, Poe, HuggingChat, OpenRouter, Kimi) uses Chrome's <code>optional_host_permissions</code> and requests access only for the single site you pick when you click Grant and export open chat.</li>
-      <li>Pattern-based masking runs locally before export and disables attachments and gallery. Review output before sharing.</li>
-      <li>Password-protected archives (<code>.csi</code>) are encrypted client-side using Web Crypto (AES-GCM with PBKDF2-derived key, random salt and IV). Your password is never saved or transmitted.</li>
-      <li>All output files (PDF, Word, EPUB, Notion, Markdown, HTML, JSON, JSONL, Prompts, Code, ZIP) are built in browser memory and saved locally.</li>
-    </ul>
-
-    <h2>Stored locally on your device</h2>
-    <ul>
-      <li>Chosen formats and options, saved profiles, backup history metadata (timestamps, host, outcome; no chat content), optional schedule configuration, and the on-page button preference.</li>
-      <li>For incremental backups: conversation IDs and last-updated timestamps only, never conversation content.</li>
-      <li>The browser handle of the folder you chose for Save to a folder.</li>
-      <li>Passwords, transcript bodies, and auth tokens are never persisted.</li>
-    </ul>
-
-    <h2>Third-party components and contact</h2>
-    <p>KaTeX (MIT license) is bundled in the package for rendering math; nothing is loaded from the network. No data is shared with third parties.</p>
-    <p>For questions or issues, open an issue at <a href="https://github.com/aselamt/chat-downloader-for-ai/issues">github.com/aselamt/chat-downloader-for-ai/issues</a>.</p>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p style="margin:0">Chat Downloader for AI (v4.0.0) | MIT License</p>
-      <ul class="footer-links">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="https://github.com/aselamt/chat-downloader-for-ai">GitHub</a></li>
-        <li><a href="https://github.com/aselamt/chat-downloader-for-ai/issues">Issues</a></li>
-      </ul>
-    </div>
-  </footer>
-
-  <script src="app.js"></script>
+<footer>
+  <a href="index.html"><span lang="en">Home</span><span lang="tr">Ana sayfa</span></a>
+  <a href="privacy.html"><span lang="en">Privacy policy</span><span lang="tr">Gizlilik politikası</span></a>
+  <a href="https://github.com/aselamt/chat-downloader-for-ai">GitHub</a>
+  <a href="https://github.com/aselamt/chat-downloader-for-ai/issues"><span lang="en">Support</span><span lang="tr">Destek</span></a>
+  <a href="https://github.com/aselamt/chat-downloader-for-ai/blob/main/LICENSE">MIT</a>
+  <a href="assets/lobehub-license.txt"><span lang="en">Icons by LobeHub</span><span lang="tr">Simgeler · LobeHub</span></a>
+</footer>
 </body>
 </html>

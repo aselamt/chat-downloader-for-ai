@@ -1,497 +1,113 @@
 <!doctype html>
-<html lang="en" data-lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chat Downloader for AI | Local-First Chrome Extension</title>
-  <meta name="description" content="Save your AI conversations locally as PDF, Word, Markdown, HTML, EPUB, JSON, JSONL, Notion packages, Prompts, or Code. Zero servers, zero tracking.">
-  <link rel="icon" type="image/png" href="assets/icon32.png">
+  <title>Chat Downloader for AI · PDF, Word & offline archives</title>
+  <meta name="description" content="Save AI chats to your device with a free, open-source Chrome extension. Browse sample exports and compare platform support.">
+  <link rel="icon" href="assets/icon32.png">
   <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<a class="skip" href="#main"><span lang="en">Skip to content</span><span lang="tr">İçeriğe geç</span></a>
+<header>
+  <a class="brand" href="index.html"><img src="assets/icon128.png" width="34" height="34" alt="">Chat Downloader for AI</a>
+  <nav><a href="#formats"><span lang="en">Examples</span><span lang="tr">Örnekler</span></a> <a href="#platforms"><span lang="en">Platforms</span><span lang="tr">Platformlar</span></a> <a href="#install"><span lang="en">Install</span><span lang="tr">Kurulum</span></a> <a href="privacy.html"><span lang="en">Privacy</span><span lang="tr">Gizlilik</span></a></nav>
+  <div class="controls"><button data-lang="en" lang="en">EN</button><button data-lang="tr" lang="tr">TR</button><button id="theme" aria-label="Dark mode">◐</button></div>
+</header>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="index.html">
-        <img src="assets/icon128.png" alt="" width="28" height="28">
-        <span>Chat Downloader for AI</span>
-      </a>
+<main id="main">
+<section class="split hero">
+  <div>
+    <small><span lang="en">Free Chrome extension</span><span lang="tr">Ücretsiz Chrome eklentisi</span> · v4.0.0</small>
+    <h1><span lang="en">Your AI chats.<br>Your files.<br><em>Your control.</em></span><span lang="tr">Sohbetleriniz sizin.<br><em>Kontrol de sizin.</em></span></h1>
+    <p class="lead"><span lang="en">Save one conversation or back up your chat history. Create a PDF, a Word document or a searchable offline archive right in Chrome.</span><span lang="tr">Tek bir sohbeti indirin veya sohbet geçmişinizi yedekleyin. Chrome’da PDF, Word belgesi ya da çevrimdışı arayabileceğiniz bir arşiv oluşturun.</span></p>
+    <div class="actions"><a class="primary" href="https://codeload.github.com/aselamt/chat-downloader-for-ai/zip/refs/heads/main">↓ <span lang="en">Download ZIP</span><span lang="tr">ZIP indir</span></a><a href="#install"><span lang="en">Installation guide</span><span lang="tr">Kurulum rehberi</span></a></div>
+    <p class="meta"><a href="https://github.com/aselamt/chat-downloader-for-ai"><span lang="en">Open source</span><span lang="tr">Açık kaynak</span></a> · <span lang="en">No tracking · No extra account</span><span lang="tr">İzleme yok · Ek üyelik yok</span></p>
+  </div>
+  <a class="shot" href="assets/screenshot-3-en.png"><img src="assets/screenshot-3-en.png" alt="Select conversations in the side panel" data-en="Select conversations in the side panel" data-tr="Yan panelde sohbet seçimi" loading="eager"></a>
+</section>
+<ul class="logos"><li><img src="assets/openai.svg" width="24" height="24" alt="">ChatGPT</li>
+<li><img src="assets/claude-color.svg" width="24" height="24" alt="">Claude</li>
+<li><img src="assets/gemini-color.svg" width="24" height="24" alt="">Gemini</li>
+<li><img src="assets/deepseek-color.svg" width="24" height="24" alt="">DeepSeek</li>
+<li><img src="assets/grok.svg" width="24" height="24" alt="">Grok</li>
+<li><img src="assets/qwen-color.svg" width="24" height="24" alt="">Qwen</li>
+<li><img src="assets/mistral-color.svg" width="24" height="24" alt="">Mistral</li>
+<li><img src="assets/perplexity-color.svg" width="24" height="24" alt="">Perplexity</li>
+</ul>
+<section>
+  <h2><span lang="en">From chat to file in three steps</span><span lang="tr">Üç adımda sohbetten dosyaya</span></h2>
+  <ol class="steps">
+    <li><h3><span lang="en">Open a chat</span><span lang="tr">Sohbeti açın</span></h3><span lang="en">Open a supported conversation and click the extension icon in Chrome.</span><span lang="tr">Desteklenen bir sitede sohbeti açın ve Chrome’daki eklenti simgesine tıklayın.</span></li>
+    <li><h3><span lang="en">Choose what to save</span><span lang="tr">İçeriği seçin</span></h3><span lang="en">Pick messages, a single chat or a group of conversations where supported.</span><span lang="tr">Mesajları, tek bir sohbeti veya desteklenen sitelerde birden fazla sohbeti seçin.</span></li>
+    <li><h3><span lang="en">Save your file</span><span lang="tr">Dosyayı kaydedin</span></h3><span lang="en">Choose a format and click Download. For PDF, select Save as PDF in the print dialog.</span><span lang="tr">Biçimi seçip İndir’e tıklayın. PDF için yazdırma penceresinde PDF olarak kaydet’i seçin.</span></li>
+  </ol>
+</section>
+<section id="formats" class="split">
+  <a class="shot" href="assets/screenshot-1-en.png"><img src="assets/screenshot-1-en.png" alt="Export format controls in the Chrome side panel" data-en="Export format controls in the Chrome side panel" data-tr="Chrome yan panelinde biçim seçimi" loading="lazy"></a>
+  <div><small><span lang="en">Sample files</span><span lang="tr">Örnek dosyalar</span></small>
+    <h2><span lang="en">See the same chat in two formats</span><span lang="tr">Aynı sohbeti iki biçimde inceleyin</span></h2>
+    <p><span lang="en">Compare the code, table and formula in a sample Python conversation made with fictional data.</span><span lang="tr">Örnek bir Python sohbetindeki kodu, tabloyu ve formülü karşılaştırın. Dosyalar kurgu verilerle hazırlandı.</span></p>
+    <div class="actions"><a href="assets/sample-en.pdf"><span lang="en">View PDF</span><span lang="tr">PDF’yi aç</span></a><a download href="assets/sample-en.docx"><span lang="en">Download Word file</span><span lang="tr">Word dosyasını indir</span></a></div>
+    <details><summary><span lang="en">More export formats</span><span lang="tr">Diğer dışa aktarma biçimleri</span></summary><p><span lang="en">Save Markdown for Obsidian, a Notion package, HTML, EPUB, TXT, CSV, JSON or JSONL. You can also extract just your prompts or code.</span><span lang="tr">Obsidian için Markdown, Notion paketi, HTML, EPUB, TXT, CSV, JSON veya JSONL kaydedin. Yalnızca istemlerinizi ya da kodları da çıkarabilirsiniz.</span></p></details>
+  </div>
+</section>
+<section class="split">
+  <div><small><span lang="en">Offline archive</span><span lang="tr">Çevrimdışı arşiv</span></small>
+    <h2><span lang="en">Find an answer months later</span><span lang="tr">Aylar önceki bir yanıtı bulun</span></h2>
+    <p><span lang="en">Export multiple chats to HTML. Extract the ZIP and open </span><span lang="tr">Sohbetleri topluca HTML olarak kaydedin. ZIP’i çıkarıp </span><code>index.html</code><span lang="en"> to search, filter and browse your archive without an internet connection.</span><span lang="tr"> dosyasını açın. İnternet bağlantısı olmadan arşivde arama yapın ve sohbetleri filtreleyin.</span></p>
+    <p><span lang="en">Use incremental backups to save only new or changed chats. Choose a folder to update an existing archive.</span><span lang="tr">Artımlı yedeklemeyle yalnızca yeni veya değişen sohbetleri kaydedin. Mevcut arşivi güncellemek için aynı klasörü seçin.</span></p>
+  </div>
+  <a class="shot" href="assets/screenshot-2-en.png"><img src="assets/screenshot-2-en.png" alt="Offline archive with chat list and code" data-en="Offline archive with chat list and code" data-tr="Sohbet listesi ve kod içeren çevrimdışı arşiv" loading="lazy"></a>
+</section>
+<section class="tint">
+  <h2><span lang="en">Who can see your chats?</span><span lang="tr">Sohbetlerinizi kim görebilir?</span></h2>
+  <p><span lang="en">The developer never receives your chats. Chrome reads the open page or contacts your AI service and its file hosts directly. No advertising or analytics.</span><span lang="tr">Geliştirici sohbetlerinizi almaz. Chrome açık sayfayı okur veya yapay zekâ hizmetine ve ilgili dosya sunucularına doğrudan bağlanır. Reklam veya kullanım analizi yoktur.</span></p>
+  <p><span lang="en">Mask common email addresses, phone numbers and API keys before sharing. Review the result. For sensitive manual backups, enable password protection.</span><span lang="tr">Paylaşmadan önce yaygın e-posta, telefon ve API anahtarı kalıplarını maskeleyin. Sonucu gözden geçirin. Hassas içeriklerin elle alınan yedeklerinde parola korumasını açın.</span></p>
+  <a href="privacy.html#permissions"><span lang="en">See permissions and privacy details</span><span lang="tr">İzinleri ve gizlilik ayrıntılarını inceleyin</span> →</a>
+</section>
+<section id="platforms">
+  <h2><span lang="en">What can you save on each site?</span><span lang="tr">Hangi sitede neleri kaydedebilirsiniz?</span></h2>
+  <table>
+    <thead><tr><th>Platform</th><th><span lang="en">Open chat</span><span lang="tr">Açık sohbet</span></th><th><span lang="en">Bulk export</span><span lang="tr">Toplu indirme</span></th><th><span lang="en">Extra permission</span><span lang="tr">Ek izin</span></th></tr></thead>
+    <tbody>
+      <tr><th>ChatGPT</th><td><span lang="en">Yes</span><span lang="tr">Evet</span></td><td><span lang="en">Yes</span><span lang="tr">Evet</span></td><td><span lang="en">No</span><span lang="tr">Hayır</span></td></tr>
+      <tr><th>Claude, DeepSeek, Grok, Qwen, Mistral, Perplexity</th><td><span lang="en">Yes</span><span lang="tr">Evet</span></td><td><span lang="en">Yes</span><span lang="tr">Evet</span></td><td><span lang="en">No</span><span lang="tr">Hayır</span></td></tr>
+      <tr><th>Gemini, Google AI Mode, Antigravity</th><td><span lang="en">Yes</span><span lang="tr">Evet</span></td><td><span lang="en">Visible chat list only</span><span lang="tr">Görünen listeyle sınırlı</span></td><td><span lang="en">No</span><span lang="tr">Hayır</span></td></tr>
+      <tr><th>Copilot, Google AI Studio, Poe, HuggingChat, OpenRouter, Kimi</th><td><span lang="en">Yes</span><span lang="tr">Evet</span></td><td><span lang="en">No</span><span lang="tr">Hayır</span></td><td><span lang="en">Per site</span><span lang="tr">Site başına</span></td></tr>
+    </tbody>
+  </table>
+  <p class="meta"><span lang="en">Only ChatGPT formats have been verified with live account data. Other integrations are experimental and tested on simulated pages and services. Site changes can break exports. This project is independent of the providers listed here.</span><span lang="tr">Yalnızca ChatGPT biçimleri gerçek hesap verileriyle doğrulandı. Diğer entegrasyonlar deneyseldir ve benzetimlerle test edildi. Site değişiklikleri indirmeyi etkileyebilir. Projenin listelenen sağlayıcılarla resmî bağlantısı yoktur.</span></p>
+</section>
+<section id="faq">
+  <h2><span lang="en">Frequently asked questions</span><span lang="tr">Sık sorulan sorular</span></h2>
+  <details><summary><span lang="en">Do I need another subscription?</span><span lang="tr">Ek abonelik gerekiyor mu?</span></summary><p><span lang="en">No. The extension is free and uses your existing access to each service. You can also import local JSON files from AI Studio and OpenRouter offline.</span><span lang="tr">Hayır. Eklenti ücretsizdir ve sitelerdeki mevcut erişiminizi kullanır. AI Studio ve OpenRouter JSON dosyalarını çevrimdışı olarak da içe aktarabilirsiniz.</span></p></details>
+  <details><summary><span lang="en">Can I schedule backups?</span><span lang="tr">Otomatik yedek alabilir miyim?</span></summary><p><span lang="en">Yes, on supported services with a signed-in tab open. Scheduled backups create unencrypted ZIP files. For password protection, run a manual backup instead.</span><span lang="tr">Evet. Desteklenen hizmette oturumunuz ve sekmeniz açık kalmalı. Zamanlanmış yedekler şifresiz ZIP olarak kaydedilir. Parola koruması için elle yedek alın.</span></p></details>
+  <details><summary><span lang="en">Are attachments included?</span><span lang="tr">Ekler de indirilir mi?</span></summary><p><span lang="en">ChatGPT supports attachments and a gallery. Other services may offer direct file links only. Page capture saves text. Masking disables attachments and the gallery.</span><span lang="tr">ChatGPT’de ek ve galeri desteği vardır. Diğer hizmetlerde yalnızca doğrudan dosya bağlantıları kullanılabilir. Sayfadan okuma metni kaydeder. Maskeleme ekleri ve galeriyi devre dışı bırakır.</span></p></details>
+  <details><summary><span lang="en">How do I get help?</span><span lang="tr">Nasıl destek alabilirim?</span></summary><p><a href="https://github.com/aselamt/chat-downloader-for-ai/issues"><span lang="en">Report a problem on GitHub</span><span lang="tr">GitHub’da sorun bildirin</span></a>. <span lang="en">Reports are public. Never post conversations, passwords, tokens or private files.</span><span lang="tr">Bildirimler herkese açıktır. Sohbetlerinizi, parolalarınızı, oturum anahtarlarınızı veya özel dosyalarınızı paylaşmayın.</span></p></details>
+</section>
+<section id="install">
+  <small>Chrome 120+ · <span lang="en">Manual installation</span><span lang="tr">Elle kurulum</span></small>
+  <h2><span lang="en">Install in Chrome</span><span lang="tr">Chrome’a kurun</span></h2>
+  <ol class="steps">
+    <li><svg aria-hidden="true" viewBox="0 0 80 76" width="80" height="76" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h19l7 7h30v32H12z M40 32v19m-7-7 7 7 7-7"/></svg><h3><span lang="en">Extract the ZIP</span><span lang="tr">ZIP’i çıkarın</span></h3><span lang="en">Keep the extracted folder in a permanent location.</span><span lang="tr">Çıkardığınız klasörü kalıcı bir konumda tutun.</span></li>
+    <li><svg aria-hidden="true" viewBox="0 0 80 76" width="80" height="76" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="64" height="50" rx="5"/><path d="M8 27h64M15 21h2m5 0h2m5 0h2M16 45h15"/><rect x="39" y="38" width="25" height="14" rx="7"/><circle cx="57" cy="45" r="4" fill="currentColor"/></svg><h3><span lang="en">Open Extensions</span><span lang="tr">Uzantıları açın</span></h3><span lang="en">Enter </span><span lang="tr">Adres çubuğuna </span><code>chrome://extensions</code><span lang="en"> in the address bar and turn on Developer mode.</span><span lang="tr"> yazıp Geliştirici modu’nu açın.</span></li>
+    <li><svg aria-hidden="true" viewBox="0 0 80 76" width="80" height="76" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h22l6 7h32v35H9z M10 34h60m-38 13 6 6 12-12"/></svg><h3><span lang="en">Load unpacked</span><span lang="tr">Paketlenmemiş öğe yükle</span></h3><span lang="en">Click Load unpacked and select the folder containing </span><span lang="tr">Bu düğmeye tıklayıp içinde </span><code>manifest.json</code><span lang="en">.</span><span lang="tr"> bulunan klasörü seçin.</span></li>
+  </ol>
+  <p><span lang="en">To update, back up your files, replace the contents of the same extension folder with the new version and click Reload on the Extensions page.</span><span lang="tr">Güncellemek için dosyalarınızı yedekleyin, aynı eklenti klasörünün içeriğini yeni sürümle değiştirin ve Uzantılar sayfasında Yeniden yükle’ye tıklayın.</span></p>
+  <div class="actions"><a class="primary" href="https://codeload.github.com/aselamt/chat-downloader-for-ai/zip/refs/heads/main">↓ <span lang="en">Download source ZIP</span><span lang="tr">Kaynak ZIP’ini indir</span></a><a href="https://github.com/aselamt/chat-downloader-for-ai">GitHub ↗</a></div>
+</section>
+</main>
 
-      <nav aria-label="Primary">
-        <ul class="nav-links">
-          <li>
-            <a href="#platforms">
-              <span class="lang-en">Platforms</span>
-              <span class="lang-tr">Platformlar</span>
-            </a>
-          </li>
-          <li>
-            <a href="#formats">
-              <span class="lang-en">Formats</span>
-              <span class="lang-tr">Bicimler</span>
-            </a>
-          </li>
-          <li>
-            <a href="#install">
-              <span class="lang-en">Install</span>
-              <span class="lang-tr">Kurulum</span>
-            </a>
-          </li>
-          <li>
-            <a href="privacy.html">
-              <span class="lang-en">Privacy</span>
-              <span class="lang-tr">Gizlilik</span>
-            </a>
-          </li>
-        </ul>
-      </nav>
-
-      <div class="header-controls">
-        <div class="segmented" role="group" aria-label="Language">
-          <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
-          <button type="button" data-set-lang="tr" aria-pressed="false">TR</button>
-        </div>
-
-        <button type="button" id="theme-toggle" class="icon-btn" aria-pressed="false" aria-label="Switch to dark theme">
-          <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-          <svg class="icon icon-sun" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
-            <path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-          </svg>
-        </button>
-
-        <a class="btn btn-primary btn-sm" href="https://github.com/aselamt/chat-downloader-for-ai">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/>
-            <path d="M9 18c-4.51 2-5-2-7-2"/>
-          </svg>
-          <span>GitHub</span>
-        </a>
-      </div>
-    </div>
-  </header>
-
-  <main id="main">
-    <!-- Hero: Asymmetric Split (7/5) -->
-    <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <span class="eyebrow">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
-            </svg>
-            <span class="lang-en">Manifest V3 Chrome Extension (v4.0.0)</span>
-            <span class="lang-tr">Manifest V3 Chrome Eklentisi (v4.0.0)</span>
-          </span>
-
-          <h1>
-            <span class="lang-en">Own your AI conversations locally.</span>
-            <span class="lang-tr">Yapay zeka sohbetleriniz cihazinizda kalsin.</span>
-          </h1>
-
-          <p class="hero-lead">
-            <span class="lang-en">Export chats from ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen, Mistral, Perplexity, and more into PDF, Word, Markdown, HTML, EPUB, JSON, or an Obsidian vault. Everything runs inside your browser side panel with no server and no analytics.</span>
-            <span class="lang-tr">ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen, Mistral, Perplexity ve daha fazlasindaki sohbetlerinizi PDF, Word, Markdown, HTML, EPUB, JSON veya Obsidian kasasina kaydedin. Her sey tarayici yan panelinde yerelde calisir: sunucu yok, izleme yok.</span>
-          </p>
-
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="#install">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" x2="12" y1="15" y2="3"/>
-              </svg>
-              <span class="lang-en">Install from source</span>
-              <span class="lang-tr">Kaynaktan kur</span>
-            </a>
-
-            <a class="btn btn-secondary" href="https://github.com/aselamt/chat-downloader-for-ai">
-              <span class="lang-en">Browse repository</span>
-              <span class="lang-tr">Depoyu incele</span>
-            </a>
-          </div>
-
-          <ul class="facts-row">
-            <li>
-              <span class="fact-value">12+</span>
-              <span class="fact-label">
-                <span class="lang-en">Export formats</span>
-                <span class="lang-tr">Disa aktarma bicimi</span>
-              </span>
-            </li>
-            <li>
-              <span class="fact-value">100%</span>
-              <span class="fact-label">
-                <span class="lang-en">Local in-browser</span>
-                <span class="lang-tr">Yerel, sunucusuz</span>
-              </span>
-            </li>
-            <li>
-              <span class="fact-value">10</span>
-              <span class="fact-label">
-                <span class="lang-en">UI languages</span>
-                <span class="lang-tr">Arayuz dili</span>
-              </span>
-            </li>
-            <li>
-              <span class="fact-value">AES-GCM</span>
-              <span class="fact-label">
-                <span class="lang-en">Encrypted .csi archives</span>
-                <span class="lang-tr">Parolali .csi arsivi</span>
-              </span>
-            </li>
-          </ul>
-        </div>
-
-        <div class="hero-media">
-          <img id="hero-screenshot" src="assets/screenshot-1-en.png" alt="Chat Downloader for AI Chrome side panel interface" width="640" height="400">
-        </div>
-      </div>
-    </section>
-
-    <!-- Platforms: Dense Typographic Spec Table -->
-    <section id="platforms" class="section">
-      <div class="container">
-        <div class="section-header">
-          <h2>
-            <span class="lang-en">Supported platforms and exact scope</span>
-            <span class="lang-tr">Desteklenen platformlar ve kapsam</span>
-          </h2>
-          <p>
-            <span class="lang-en">Each platform uses the cleanest method available in your signed-in browser session, with clear boundaries on what is downloaded.</span>
-            <span class="lang-tr">Her platform, oturumunuzun acik oldugu tarayicida en uygun yontemle okunur ve nelerin indirildigi acikca belirtilir.</span>
-          </p>
-        </div>
-
-        <div class="spec-table-wrap">
-          <table class="spec-table">
-            <thead>
-              <tr>
-                <th>
-                  <span class="lang-en">Tier</span>
-                  <span class="lang-tr">Katman</span>
-                </th>
-                <th>
-                  <span class="lang-en">Sites</span>
-                  <span class="lang-tr">Siteler</span>
-                </th>
-                <th>
-                  <span class="lang-en">Capabilities</span>
-                  <span class="lang-tr">Yetenekler</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <span class="tier-name">ChatGPT</span>
-                  <span class="badge badge-accent">
-                    <span class="lang-en">Full support</span>
-                    <span class="lang-tr">Tam destek</span>
-                  </span>
-                </td>
-                <td><code>chatgpt.com</code> (<code>/c/...</code>, <code>/share/...</code>)</td>
-                <td>
-                  <span class="lang-en">Open chat, all chats, choose chats with project/archive/GPT/date filters, attachments, image gallery, Canvas documents, Deep Research footnotes, on-page Download button, incremental backups.</span>
-                  <span class="lang-tr">Acik sohbet, tum sohbetler, proje/arsiv/GPT/tarih filtreli secim, ek dosyalar, gorsel galerisi, Canvas belgeleri, Deep Research dipnotlari, sayfa ici Indir dugmesi, artimli yedek.</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="tier-name">
-                    <span class="lang-en">Bulk API Sites</span>
-                    <span class="lang-tr">Toplu API Siteleri</span>
-                  </span>
-                  <span class="badge">
-                    <span class="lang-en">Bulk export</span>
-                    <span class="lang-tr">Toplu indirme</span>
-                  </span>
-                </td>
-                <td>Claude, DeepSeek, Grok (<code>grok.com</code> &amp; <code>x.com</code>), Qwen, Mistral (Le Chat), Perplexity</td>
-                <td>
-                  <span class="lang-en">Open chat, all chats, choose chats, message selection, all output formats, incremental backups, and safe direct-HTTPS attachment attempts.</span>
-                  <span class="lang-tr">Acik sohbet, tum sohbetler, sohbet secimi, mesaj secimi, tum cikti bicimleri, artimli yedek ve guvenli dogrudan HTTPS ek denemeleri.</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="tier-name">
-                    <span class="lang-en">Page DOM Capture</span>
-                    <span class="lang-tr">Sayfadan Okuma</span>
-                  </span>
-                  <span class="badge">
-                    <span class="lang-en">DOM capture</span>
-                    <span class="lang-tr">DOM yakalama</span>
-                  </span>
-                </td>
-                <td>Gemini (<code>gemini.google.com</code>), Google AI Mode (<code>www.google.com/search?udm=50</code>), Antigravity (<code>antigravity.google.com</code>)</td>
-                <td>
-                  <span class="lang-en">Open conversation and bulk DOM capture with auto-scroll for older turns, message selection, all formats, Obsidian mode, and folder sync.</span>
-                  <span class="lang-tr">Eski mesajlari yuklemek icin otomatik kaydirma ile acik sohbet ve toplu DOM yakalama, mesaj secimi, tum bicimler, Obsidian modu ve klasore kaydetme.</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <span class="tier-name">
-                    <span class="lang-en">Optional On-Demand</span>
-                    <span class="lang-tr">Istege Bagli Siteler</span>
-                  </span>
-                  <span class="badge">
-                    <span class="lang-en">Per-site permission</span>
-                    <span class="lang-tr">Tek site izni</span>
-                  </span>
-                </td>
-                <td>Copilot, Google AI Studio, Poe, HuggingChat <code>/chat</code>, OpenRouter <code>/chat</code>, Kimi</td>
-                <td>
-                  <span class="lang-en">Not granted by default. Requested via <code>optional_host_permissions</code> only when you click Grant and export, plus offline JSON import for AI Studio and OpenRouter.</span>
-                  <span class="lang-tr">Varsayilan olarak izin istemez. Yalnizca siz tikladiginizda tek site icin izin ister; ayrica AI Studio ve OpenRouter icin cevrimdisi yerel JSON ice aktarma sunar.</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="honesty-note" role="note">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" x2="12" y1="8" y2="12"/>
-            <line x1="12" x2="12.01" y1="16" y2="16"/>
-          </svg>
-          <div>
-            <span class="lang-en"><strong>Transparency note:</strong> Not affiliated with or endorsed by any AI provider. Only ChatGPT formats have been verified against live account data; adapters for other sites are verified against mock pages and APIs in automated tests.</span>
-            <span class="lang-tr"><strong>Seffaflik notu:</strong> Desteklenen sitelerin hicbiriyle baglantili degildir. Yalnizca ChatGPT bicimleri canli veriyle dogrulandi; diger sitelerin uyarlamalari otomatik testlerde taklit sayfa ve API'lerle test edildi.</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Bento Grid: Export Formats & Workflows -->
-    <section id="formats" class="section">
-      <div class="container">
-        <div class="section-header">
-          <h2>
-            <span class="lang-en">Built for archiving, reading, and reuse</span>
-            <span class="lang-tr">Arsivleme, okuma ve yeniden kullanim icin tasarlandi</span>
-          </h2>
-          <p>
-            <span class="lang-en">Pick a single file for quick sharing, a split ZIP for large histories, or sync directly into a local folder like an Obsidian vault.</span>
-            <span class="lang-tr">Hizli paylasim icin tek dosya, buyuk gecmisler icin parcali ZIP veya dogrudan Obsidian kasasi gibi yerel bir klasore esitleme secin.</span>
-          </p>
-        </div>
-
-        <div class="bento-grid">
-          <article class="bento-card bento-lead">
-            <h3>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
-              </svg>
-              <span class="lang-en">Offline HTML Archive &amp; Obsidian Folder Sync</span>
-              <span class="lang-tr">Cevrimdisi HTML Arsivi ve Obsidian Klasor Modu</span>
-            </h3>
-            <p>
-              <span class="lang-en">Bulk exports generate a self-contained <code>index.html</code> with an offline searchable sidebar, filters, tags, KaTeX MathML rendering, and light/dark themes. In folder mode, backups write straight to your chosen directory via the File System Access API and merge incrementally with <code>assets/archive.json</code>.</span>
-              <span class="lang-tr">Toplu disa aktarmalar; cevrimdisi aranabilir kenar cubugu, filtreler, etiketler, KaTeX MathML formulleri ve acik/koyu tema iceren bagimsiz bir <code>index.html</code> olusturur. Klasor modunda yedekler dogrudan sectiginiz dizine yazilir ve <code>assets/archive.json</code> ile artimli birlesir.</span>
-            </p>
-            <ul class="tag-list">
-              <li>HTML + Sidebar</li>
-              <li>Markdown + YAML</li>
-              <li>Obsidian Wikilinks</li>
-              <li>assets/archive.json</li>
-            </ul>
-          </article>
-
-          <article class="bento-card bento-side">
-            <h3>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-                <polyline points="14 2 14 8 20 8"/>
-              </svg>
-              <span class="lang-en">Documents &amp; E-Books</span>
-              <span class="lang-tr">Belgeler ve E-Kitaplar</span>
-            </h3>
-            <p>
-              <span class="lang-en">Print-ready PDF (Standard, Compact, Book layouts) generated locally in the browser, Word (.docx) with tables and embedded images, and valid EPUB e-books.</span>
-              <span class="lang-tr">Tarayicida yerelde uretilen yazdirilabilir PDF (Standart, Siki, Kitap duzeni), tablo ve gorselli Word (.docx) ve gecerli EPUB e-kitaplar.</span>
-            </p>
-            <ul class="tag-list">
-              <li>PDF</li>
-              <li>DOCX</li>
-              <li>EPUB</li>
-              <li>TXT</li>
-            </ul>
-          </article>
-
-          <article class="bento-card bento-half">
-            <h3>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="16 18 22 12 16 6"/>
-                <polyline points="8 6 2 12 8 18"/>
-              </svg>
-              <span class="lang-en">Structured Data, Prompts &amp; Code</span>
-              <span class="lang-tr">Yapisal Veri, Istemler ve Kod</span>
-            </h3>
-            <p>
-              <span class="lang-en">Export raw JSON (all branches), JSONL (one message per line), CSV for spreadsheets, Notion import packages, a Prompts library, or extracted Code files mapped by language.</span>
-              <span class="lang-tr">Tum dallariyla ham JSON, satir basina JSONL, tablolar icin CSV, Notion ice aktarma paketi, yalniz kullanici istemleri (Prompts) veya dile gore ayrilmis kod dosyalari.</span>
-            </p>
-            <ul class="tag-list">
-              <li>JSON</li>
-              <li>JSONL</li>
-              <li>CSV</li>
-              <li>Notion</li>
-              <li>Prompts</li>
-              <li>Code</li>
-            </ul>
-          </article>
-
-          <article class="bento-card bento-half">
-            <h3>
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-              <span class="lang-en">Encryption, Masking &amp; Download Control</span>
-              <span class="lang-tr">Sifreleme, Maskeleme ve Indirme Kontrolu</span>
-            </h3>
-            <p>
-              <span class="lang-en">Protect backups with client-side Web Crypto AES-GCM (<code>.csi</code> archives, 12+ char password never saved). Mask common emails, phones, and API tokens before export. Pause, resume, retry, split large ZIPs, or schedule local backups.</span>
-              <span class="lang-tr">Yedekleri istemci tarafi Web Crypto AES-GCM (<code>.csi</code>, 12+ karakter parola asla kaydedilmez) ile koruyun. E-posta, telefon ve API anahtarlarini maskeleyin. Duraklatin, devam ettirin, buyuk ZIP'leri bolun veya zamanlayin.</span>
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Editorial Stack: Install & Shortcuts -->
-    <section id="install" class="section">
-      <div class="container">
-        <div class="section-header">
-          <h2>
-            <span class="lang-en">Install in Chrome in under a minute</span>
-            <span class="lang-tr">Bir dakikadan kisa surede Chrome'a kurun</span>
-          </h2>
-          <p>
-            <span class="lang-en">No build step and no external dependencies. Requires Chrome 120 or later.</span>
-            <span class="lang-tr">Derleme adimi veya harici bagimlilik yoktur. Chrome 120 veya ustu gerekir.</span>
-          </p>
-        </div>
-
-        <div class="install-layout">
-          <ol class="steps-list">
-            <li class="step-item">
-              <span class="step-num">1</span>
-              <div>
-                <h3>
-                  <span class="lang-en">Download or clone the repository</span>
-                  <span class="lang-tr">Depoyu indirin veya klonlayin</span>
-                </h3>
-                <p>
-                  <span class="lang-en">Clone <code>https://github.com/aselamt/chat-downloader-for-ai.git</code> or download the ZIP archive from GitHub and extract it locally.</span>
-                  <span class="lang-tr"><code>https://github.com/aselamt/chat-downloader-for-ai.git</code> deposunu klonlayin veya GitHub'dan ZIP olarak indirip acin.</span>
-                </p>
-              </div>
-            </li>
-
-            <li class="step-item">
-              <span class="step-num">2</span>
-              <div>
-                <h3>
-                  <span class="lang-en">Enable Developer mode in Chrome</span>
-                  <span class="lang-tr">Chrome'da Gelistirici modunu acin</span>
-                </h3>
-                <p>
-                  <span class="lang-en">Open <code>chrome://extensions</code> and toggle <strong>Developer mode</strong> in the top right corner.</span>
-                  <span class="lang-tr"><code>chrome://extensions</code> adresini acin ve sag ustten <strong>Gelistirici modu</strong> anahtarini etkinlestirin.</span>
-                </p>
-              </div>
-            </li>
-
-            <li class="step-item">
-              <span class="step-num">3</span>
-              <div>
-                <h3>
-                  <span class="lang-en">Load unpacked folder</span>
-                  <span class="lang-tr">Paketlenmemis oge yukleyin</span>
-                </h3>
-                <p>
-                  <span class="lang-en">Click <strong>Load unpacked</strong> and select the repository folder containing <code>manifest.json</code>.</span>
-                  <span class="lang-tr"><strong>Paketlenmemis oge yukle</strong> dugmesine tiklayin ve icinde <code>manifest.json</code> bulunan klasoru secin.</span>
-                </p>
-              </div>
-            </li>
-          </ol>
-
-          <aside class="shortcuts-panel">
-            <h3>
-              <span class="lang-en">Keyboard shortcuts</span>
-              <span class="lang-tr">Klavye kisayollari</span>
-            </h3>
-            <div class="shortcut-row">
-              <span>
-                <span class="lang-en">Open side panel</span>
-                <span class="lang-tr">Yan paneli ac</span>
-              </span>
-              <kbd>Alt+Shift+D</kbd>
-            </div>
-            <div class="shortcut-row">
-              <span>
-                <span class="lang-en">Start download (in panel)</span>
-                <span class="lang-tr">Indirmeyi baslat (panelde)</span>
-              </span>
-              <kbd>Alt+Shift+S</kbd>
-            </div>
-            <div class="shortcut-row">
-              <span>
-                <span class="lang-en">Pause or resume</span>
-                <span class="lang-tr">Duraklat veya devam et</span>
-              </span>
-              <kbd>Alt+Shift+P</kbd>
-            </div>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- Privacy Band -->
-    <section class="section">
-      <div class="container">
-        <div class="privacy-band">
-          <div>
-            <h2>
-              <span class="lang-en">Zero servers. Zero analytics. Zero tracking.</span>
-              <span class="lang-tr">Sunucu yok. Analitik yok. Izleme yok.</span>
-            </h2>
-            <p>
-              <span class="lang-en">Requests go directly from your browser to the AI site you are already signed in to. No conversation content, auth tokens, or encryption passwords are ever stored or transmitted to third parties.</span>
-              <span class="lang-tr">Istekler tarayicinizdan dogrudan oturum actiginiz yapay zeka sitesine gider. Hicbir sohbet icerigi, oturum belirteci veya sifreleme parolasi saklanmaz ya da ucuncu taraflara gonderilmez.</span>
-            </p>
-          </div>
-          <a class="btn btn-secondary" href="privacy.html">
-            <span class="lang-en">Read Privacy Policy</span>
-            <span class="lang-tr">Gizlilik Politikasini Oku</span>
-          </a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p style="margin:0">
-        Chat Downloader for AI (v4.0.0) | MIT License
-      </p>
-      <ul class="footer-links">
-        <li><a href="https://github.com/aselamt/chat-downloader-for-ai">GitHub</a></li>
-        <li><a href="https://github.com/aselamt/chat-downloader-for-ai/issues">Issues</a></li>
-        <li><a href="privacy.html">Privacy Policy</a></li>
-      </ul>
-    </div>
-  </footer>
-
-  <script src="app.js"></script>
+<footer>
+  <a href="index.html"><span lang="en">Home</span><span lang="tr">Ana sayfa</span></a>
+  <a href="privacy.html"><span lang="en">Privacy policy</span><span lang="tr">Gizlilik politikası</span></a>
+  <a href="https://github.com/aselamt/chat-downloader-for-ai">GitHub</a>
+  <a href="https://github.com/aselamt/chat-downloader-for-ai/issues"><span lang="en">Support</span><span lang="tr">Destek</span></a>
+  <a href="https://github.com/aselamt/chat-downloader-for-ai/blob/main/LICENSE">MIT</a>
+  <a href="assets/lobehub-license.txt"><span lang="en">Icons by LobeHub</span><span lang="tr">Simgeler · LobeHub</span></a>
+</footer>
 </body>
 </html>

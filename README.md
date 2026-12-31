@@ -2,7 +2,7 @@
 
 [Türkçe](README.tr.md)
 
-A Chrome extension (Manifest V3) that saves your AI chats to your own device as PDF, Word, Markdown, HTML, TXT, CSV, JSON, EPUB, JSONL, Notion package, Prompts or Code. It supports ChatGPT (with attachments and bulk export), [Claude, DeepSeek, Grok, Qwen, Mistral and Perplexity](#other-sites-with-bulk-export) (with bulk export and safe direct-HTTPS attachment attempts), and [Gemini, Google AI Mode and Antigravity](#sites-read-from-the-page) (open conversation and bulk DOM capture). Optional on-demand capture is also available for Copilot, Google AI Studio, Poe, HuggingChat `/chat`, OpenRouter `/chat` and Kimi via `optional_host_permissions`, plus offline local JSON import for AI Studio and OpenRouter. It runs in the browser side panel and works entirely locally: no server, no analytics, no tracking.
+A Chrome extension (Manifest V3) that saves your AI chats to your own device as PDF, Word, Markdown, HTML, TXT, CSV, JSON, EPUB, JSONL, Notion package, Prompts or Code. It supports ChatGPT (with attachments and bulk export), [Claude, DeepSeek, Grok, Qwen, Mistral and Perplexity](#other-sites-with-bulk-export) (with bulk export and safe direct-HTTPS attachment attempts), and [Gemini, Google AI Mode and Antigravity](#sites-read-from-the-page) (open conversation and bulk DOM capture). Optional on-demand capture is also available for Copilot, Google AI Studio, Poe, HuggingChat `/chat`, OpenRouter `/chat` and Kimi via `optional_host_permissions`, plus offline local JSON import for AI Studio and OpenRouter. It runs in the browser side panel. The developer receives no chat or usage data. Chrome reads supported pages or contacts providers and file hosts directly. Optional scheduled backups run automatically in an open, signed-in tab and create unencrypted ZIP files. No tracking or ads.
 
 ![Side panel](store/screenshot-1-en.png)
 
@@ -75,7 +75,7 @@ Open the conversation, open the side panel and press **Download**. The context m
 | Google AI Mode | `www.google.com/search?udm=50…` (country domains such as `google.de` are not supported) | The thread on the page: your questions, the answers and their source links. |
 | Antigravity on the web | `antigravity.google.com` | The open chat. The extension scrolls through it to load older messages, so keep the tab in front until it finishes. |
 
-- Only the open conversation can be saved. "All chats", "Choose chats", attachments, the gallery and the on-page button are not available.
+- You can export the open chat or capture chats found in the visible sidebar one at a time. Keep the tab open. Attachments, the gallery and the on-page button are unavailable.
 - All output formats, message selection, Obsidian mode and saving to a folder work. JSON holds the captured text in ChatGPT's conversation shape, not the site's raw data.
 - Collapsed reasoning and tool steps are left out. Images in answers are not downloaded.
 - A change in a site's markup can break the capture or leave parts out. This support is tested against mock pages, not against the live sites.
@@ -139,7 +139,7 @@ Requires Chrome 120 or later.
 |---|---|
 | `alarms` | Optional scheduled backups from an already open, signed-in API tab (ZIP only; no folder, PDF or password; opens no new tabs). |
 | `sidePanel` | The UI lives in the side panel. |
-| `scripting` | Runs the export code in the tab of a supported site when you start an export. |
+| `scripting` | Runs the export code in the tab of a supported site for manual actions and enabled scheduled backups. |
 | `storage` | Your settings, saved profiles, history metadata, schedule configuration, plus conversation IDs and update times for incremental backups. No conversation content, tokens or passwords are stored. |
 | `contextMenus` | The right-click menu on the supported sites. |
 | `https://chatgpt.com/*` | ChatGPT exports and the optional on-page "Download" button. |

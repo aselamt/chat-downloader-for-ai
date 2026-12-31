@@ -14,7 +14,7 @@ Paste these texts into the fields of the Chrome Web Store developer dashboard.
 | Icon | `icons/icon128.png` (included in the package). See **Icon and names** below. |
 | Screenshots (1280×800), **from 3.x: retake before publishing** | `store/screenshot-{1,2,3}-en.png` for English and other languages; `store/screenshot-{1,2,3}-tr.png` for Turkish |
 | Small promo tile (440×280) | `store/promo-small-440x280.png` |
-| Privacy policy URL | https://github.com/aselamt/chat-downloader-for-ai/blob/main/PRIVACY.md (the repository must be public) |
+| Privacy policy URL | https://aselamt.github.io/chat-downloader-for-ai/privacy.html |
 
 ### Name / short description (from the manifest)
 
@@ -35,11 +35,11 @@ Save your AI chats to your computer in one click, right from the browser side pa
 • Obsidian mode: YAML frontmatter, notes named after the chat, and saving straight into a folder you pick (your vault)
 • Incremental backups: only chats that changed since the last backup
 • Download from shared links (chatgpt.com/share/…)
-• All chats / picked chats also on Claude, DeepSeek, Grok, Qwen, Mistral and Perplexity; Gemini, Google AI Mode and Antigravity: the open conversation. Attachments, gallery and shared links are ChatGPT only
+• All chats / picked chats also on Claude, DeepSeek, Grok, Qwen, Mistral and Perplexity; Gemini, Google AI Mode and Antigravity: open chat and visible chat list capture. Attachments, gallery and shared links are ChatGPT only
 • A "Download" button on the ChatGPT page and a right-click menu; Alt+Shift+D shortcut
 • Live progress, cancel, automatic retries; light/dark theme; 10 languages
 
-Privacy: No data is collected. The extension runs only on the supported sites and only when you ask. It talks directly from your browser to the site you are on (or just reads its page); there are no third-party servers, analytics or ads. PDFs are created entirely in your browser too.
+Privacy: The developer receives no chat or usage data. Chrome reads supported pages or contacts providers and file hosts directly. Optional scheduled backups run automatically in an open, signed-in tab and create unencrypted ZIP files. No tracking or ads.
 
 Note: Not affiliated with the owners of any supported site. It relies on unofficial internal endpoints and page layouts, so some features may stop working if they change. Expired or deleted attachments cannot be downloaded.
 
@@ -55,11 +55,11 @@ Yapay zekâ sohbetlerini tarayıcının yan panelinden tek tıkla kendi bilgisay
 • Obsidian modu: YAML frontmatter, başlık adlı notlar ve doğrudan seçtiğin klasöre (kasana) kaydetme
 • Artımlı yedek: yalnızca son yedekten beri değişen sohbetler
 • Paylaşım bağlantılarından (chatgpt.com/share/…) indirme
-• Tüm/seçili sohbetler Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity'de de var; Gemini, Google AI Mode ve Antigravity'de açık konuşma. Ekler, galeri ve paylaşım bağlantısı yalnızca ChatGPT'de
+• Tüm/seçili sohbetler Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity'de de var; Gemini, Google AI Mode ve Antigravity’de açık sohbet ve görünen sohbet listesi. Ekler, galeri ve paylaşım bağlantısı yalnızca ChatGPT'de
 • ChatGPT sayfasında "İndir" düğmesi ve sağ tık menüsü; Alt+Shift+D kısayolu
 • Canlı ilerleme, iptal, otomatik yeniden deneme; açık/koyu tema; 10 dil
 
-Gizlilik: Hiçbir veri toplanmaz. Eklenti yalnızca desteklenen sitelerde ve siz istediğinizde çalışır. Tarayıcından doğrudan bulunduğun siteyle konuşur (ya da yalnızca sayfayı okur); üçüncü taraf sunucu, analitik veya reklam yoktur. PDF de tamamen tarayıcıda oluşturulur.
+Gizlilik: Geliştirici sohbetlerinizi veya kullanım verilerinizi almaz. Chrome desteklenen sayfaları okur ya da hizmetlere ve dosya sunucularına doğrudan bağlanır. İsteğe bağlı zamanlanmış yedekler, oturum açılmış bir sekmede otomatik çalışır ve şifresiz ZIP oluşturur. İzleme veya reklam yoktur.
 
 Not: Eklenti desteklenen sitelerin sahipleriyle bağlantılı değildir. Resmî olmayan uç noktalara ve sayfa yapılarına dayanır; bunlar değişirse bazı özellikler çalışmayabilir. Süresi dolmuş veya silinmiş ekler indirilemez.
 
@@ -71,19 +71,19 @@ Let users download and back up their own AI chat conversations from supported AI
 **Permission justification:**
 - `alarms`: Runs optional scheduled backups from an already open, signed-in API tab (ZIP only; no folder, PDF or password; opens no new tabs).
 - `sidePanel`: The extension's UI lives in the browser side panel.
-- `scripting`: To inject the export code into the tab of a supported site when the user starts an export or opens a list.
-- `storage`: To store the user's settings, saved profiles, history metadata, schedule configuration, the on-page button preference and, for incremental backups, conversation IDs with their last-updated times on the device. No conversation content, auth tokens or passwords are stored.
+- `scripting`: To inject the export code into the tab of a supported site for previews, lists, manual exports and enabled scheduled backups.
+- `storage`: To store the user's settings, saved profiles, history metadata, schedule configuration, the on-page button preference and, for incremental backups, conversation IDs with their last-updated times on the device. Extension settings exclude chat bodies, authentication tokens and passwords.
 - `contextMenus`: To add "Download this chat" and "Open panel" to the right-click menu on the supported sites.
 - Host permission `https://chatgpt.com/*` and content script (chatgpt.com only): the side panel stays open while the user switches tabs or chats, so `activeTab` is not enough. The content script only adds an optional small "Download" button to the chat header.
 - Host permission `https://www.google.com/*`: to read the Google AI Mode thread on the page when the user exports it. AI Mode shares its path with Google Search, and host access cannot be limited by query string.
 - Host permissions `https://antigravity.google.com/*` and `https://antigravity.static.usercontent.goog/*`: to read the open Antigravity chat, which is shown in a frame from the second host.
 - Host permission `https://gemini.google.com/*`: to read the open Gemini chat from the page on export.
-- Host permissions `https://claude.ai/*`, `https://chat.deepseek.com/*`, `https://grok.com/*`, `https://x.com/*`, `https://chat.qwen.ai/*`, `https://chat.mistral.ai/*`, `https://www.perplexity.ai/*`: to list and read the user's own chats on those sites, on the user's request, with the user's signed-in session (on x.com only Grok chats). Direct HTTPS attachments are attempted without cross-origin credentials; session-gated or metadata-only items are reported.
-- Optional host permissions (`https://copilot.microsoft.com/*`, `https://aistudio.google.com/*`, `https://poe.com/*`, `https://huggingface.co/chat/*`, `https://openrouter.ai/chat/*`, `https://kimi.moonshot.cn/*`, `https://kimi.com/*`, `https://www.kimi.com/*`): not granted at install time; requested only when the user explicitly clicks "Grant & export open chat" for that single site. No other site is accessed.
+- Host permissions `https://claude.ai/*`, `https://chat.deepseek.com/*`, `https://grok.com/*`, `https://x.com/*`, `https://chat.qwen.ai/*`, `https://chat.mistral.ai/*`, `https://www.perplexity.ai/*`: to list and read the user's own chats on those sites, on request or during an enabled scheduled backup, with the user's signed-in session (on x.com only Grok chats). Direct HTTPS attachments are attempted without cross-origin credentials; session-gated or metadata-only items are reported.
+- Optional host permissions (`https://copilot.microsoft.com/*`, `https://aistudio.google.com/*`, `https://poe.com/*`, `https://huggingface.co/chat/*`, `https://openrouter.ai/chat/*`, `https://kimi.moonshot.cn/*`, `https://kimi.com/*`, `https://www.kimi.com/*`): not granted at install time; requested only when the user explicitly clicks "Grant & export open chat" for that single site. Provider-supplied attachment URLs may use separate hosts.
 - Remote code: **None.** All code is in the package. KaTeX (MIT, `vendor/katex.min.js`) is bundled for math rendering; there is no `eval` and no remote script.
 
 **Data usage disclosure:**
-- Types of user data collected: **check none.** No data is sent to the developer or third parties; conversation content is processed only on the user's device.
+- Review the current dashboard categories against the privacy policy. Account authentication, page content, direct provider and attachment requests, local settings and scheduled exports must be described consistently.
 - Confirm all three certifications (no selling, no unrelated use, no creditworthiness use).
 
 ## Test instructions for reviewers

@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT, CSV, JSON, EPUB, JSONL, Notion paketi, Prompts veya Code olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity](#toplu-indirme-destekleyen-diğer-siteler)'yi (toplu indirme ve güvenli doğrudan HTTPS ek denemeleriyle), [Gemini, Google AI Mode ve Antigravity](#sayfadan-okunan-siteler)'yi (açık konuşma ve toplu DOM yakalama) destekler. Ayrıca `optional_host_permissions` ile Copilot, Google AI Studio, Poe, HuggingChat `/chat`, OpenRouter `/chat` ve Kimi için isteğe bağlı yakalama ve AI Studio / OpenRouter için çevrimdışı yerel JSON içe aktarma bulunur. Tarayıcının yan panelinde çalışır ve her şey yerelde olur: sunucu, analitik veya izleme yoktur.
+Yapay zekâ sohbetlerinizi PDF, Word, Markdown, HTML, TXT, CSV, JSON, EPUB, JSONL, Notion paketi, Prompts veya Code olarak kendi cihazınıza kaydeden bir Chrome eklentisi (Manifest V3). ChatGPT'yi (ekler ve toplu indirme ile), [Claude, DeepSeek, Grok, Qwen, Mistral ve Perplexity](#toplu-indirme-destekleyen-diğer-siteler)'yi (toplu indirme ve güvenli doğrudan HTTPS ek denemeleriyle), [Gemini, Google AI Mode ve Antigravity](#sayfadan-okunan-siteler)'yi (açık konuşma ve toplu DOM yakalama) destekler. Ayrıca `optional_host_permissions` ile Copilot, Google AI Studio, Poe, HuggingChat `/chat`, OpenRouter `/chat` ve Kimi için isteğe bağlı yakalama ve AI Studio / OpenRouter için çevrimdışı yerel JSON içe aktarma bulunur. Tarayıcının yan panelinde çalışır. Geliştirici sohbetlerinizi almaz. İzleme yoktur.
 
 ![Yan panel](store/screenshot-1-tr.png)
 
@@ -34,7 +34,7 @@ Konuşmayı açın, yan paneli açıp **İndir**'e basın. Sağ tık menüsü de
 | Google AI Mode | `www.google.com/search?udm=50…` (`google.com.tr` gibi ülke alan adları desteklenmez) | Sayfadaki konuşma: sorularınız, cevaplar ve kaynak bağlantıları. |
 | Web'de Antigravity | `antigravity.google.com` | Açık sohbet. Eklenti eski mesajları yüklemek için sohbeti kaydırır; bitene kadar sekme önde kalmalı. |
 
-- Yalnızca açık konuşma kaydedilebilir. "Tüm sohbetler", "Sohbet seç", ekler, galeri ve sayfadaki düğme yoktur.
+- Açık sohbeti veya kenar çubuğunda bulunan sohbetleri sırayla kaydedebilirsiniz. Sekmeyi açık tutun. Ekler, galeri ve sayfadaki düğme kullanılamaz.
 - Tüm biçimler, mesaj seçimi, Obsidian modu ve klasöre kaydetme çalışır. JSON, sitenin ham verisi değil, okunan metindir.
 - Kapalı duran düşünme ve araç adımları alınmaz. Cevaplardaki görseller indirilmez.
 - Sitelerin sayfa yapısı değişirse okuma bozulabilir veya eksik kalabilir. Bu destek taklit sayfalarla test edildi; canlı sitelerde test edilmedi.
@@ -114,7 +114,7 @@ Arayüz tarayıcı diline göre seçilir: Türkçe, English, Deutsch, Español, 
 
 ## Gizlilik
 
-Hiçbir veri toplanmaz. Eklenti yalnızca desteklenen sitelerde, siz istediğinizde çalışır ve tarayıcınızdan doğrudan o sitenin kendisiyle konuşur. `alarms` izni yalnız isteğe bağlı zamanlanmış ZIP yedekleri (açık, oturum açılmış API sekmesi gerekir) içindir; `optional_host_permissions` kapsamındaki sitelere yalnız siz "İzin ver ve açık sohbeti indir" düğmesine bastığınızda tek site bazında izin istenir. 3.x sürümünden güncellemede yeni site izinleri onaylanana kadar Chrome eklentiyi devre dışı bırakır. Ayrıntılar: [PRIVACY.md](PRIVACY.md) (İngilizce).
+Geliştirici sohbetlerinizi veya kullanım verilerinizi almaz. Chrome desteklenen sayfaları okur ya da hizmetlere ve dosya sunucularına doğrudan bağlanır. İsteğe bağlı zamanlanmış yedekler, oturum açılmış bir sekmede otomatik çalışır ve şifresiz ZIP oluşturur. İzleme veya reklam yoktur. `alarms` izni yalnız isteğe bağlı zamanlanmış ZIP yedekleri (açık, oturum açılmış API sekmesi gerekir) içindir; `optional_host_permissions` kapsamındaki sitelere yalnız siz "İzin ver ve açık sohbeti indir" düğmesine bastığınızda tek site bazında izin istenir. 3.x sürümünden güncellemede yeni site izinleri onaylanana kadar Chrome eklentiyi devre dışı bırakır. Ayrıntılar: [Gizlilik politikası](https://aselamt.github.io/chat-downloader-for-ai/privacy.html?lang=tr).
 
 Testler gerçek hesap verisi kullanmadan taklit (mock) sayfalar ve API'lerle çalışır; geçici sertifika ve Chrome profili özel bir geçici dizinde tutulmalıdır. Canlı site davranışları (ChatGPT dışındaki siteler ve isteğe bağlı adaylar) CI testlerinde doğrulanmaz.
 
